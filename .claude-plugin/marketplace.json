@@ -11,7 +11,7 @@
   "plugins": [
     {
       "name": "besser",
-      "description": "Build UML/B-UML models with BESSER, run its code generators (FastAPI, React, Django, SQLAlchemy and more), fix BESSER errors and contribute to BESSER itself",
+      "description": "Build UML/B-UML models with BESSER, work with its `besser` command, run its code generators (FastAPI, React, Django, Spring Boot, SQLAlchemy and more), fix BESSER errors and contribute to BESSER itself",
       "source": "./",
       "strict": false,
       "homepage": "https://github.com/BESSER-PEARL/BESSER",

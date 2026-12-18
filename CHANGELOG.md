@@ -4,6 +4,63 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+Checked against BESSER 9.0.1, and extended for the `besser` command. The command is
+not in 9.0.1, so the skills tell the agent to look for it once (`besser --version`)
+and to use the Python API when it is not there.
+
+### Added
+- **The `besser` command** in all four skills. `besser-user` gains
+  `references/cli.md` (projects, changing a model in place, conversational agents,
+  regenerate, convert, MCP) and a short section in SKILL.md. `besser-generators`
+  covers `besser regenerate` and `besser apply`, `besser-troubleshooting` the exit
+  statuses and refusals (`references/command-line.md`), and `besser-dev` where the
+  command's code lives and how to add an operation
+  (`references/command-line.md`).
+- **Keeping edits**: `generator.regenerate()`, its record, conflicts, adopting a
+  folder and the generators that do not take part.
+- **`extensions.py` and `src/extensions.tsx`**: the files for hand-written code that a
+  generated backend and a generated React app load.
+- **Six generators**: `SpringBackendGenerator`, `TestCaseGenerator`,
+  `AlloyGenerator`, `BPMNGenerator`, `DockerComposeGenerator` and
+  `TimeSeriesForecasterGenerator`. The skills now cover all 26.
+- **`references/other-models.md`** in `besser-user`: BPMN, UML component and UML
+  deployment diagrams, knowledge graphs, and the draw.io, OWL and SDMX importers.
+- Value ranges (`min_value`, `max_value`), external ids, the `validate()` warnings,
+  the install extras, `Table` and `DataBinding` for React pages, the new tensor
+  operations and layer parameters, Qiskit's `provider`, more agent actions and LLM
+  providers.
+- Two evals: changing a model with or without the command, and an agent with a Python
+  body.
+
+### Fixed
+- **Agent samples that gave an agent that does not start.** A body function must read
+  `session: Session`; a condition function takes `session` only; the user's message is
+  `session.event.message`, not `session.message`; an LLM's `name` is the model id.
+  `SimpleIntentClassifierConfiguration` is no longer recommended: the code generated
+  from it fails in the agent framework.
+- **Enumeration defaults work**, as the literal's name (`default_value="FICTION"`).
+  The skills said to leave them out.
+- **Generated output is the same on every run** of one BESSER version, checked with
+  different hash seeds. 0.3.1 said it was not. The exceptions are listed.
+- **Which OCL rules are enforced.** The backend checks rules over associations before
+  each commit, and the SQL generators write `CHECK` constraints. `validate()` does not
+  parse OCL.
+- **The method sample of `besser-generators`** held Python code marked as `BAL`, which
+  fails at generation. Method bodies are whole functions.
+- **Generators are registered in `besser/generators/registry.py`**, not in the web
+  editor's `config/generators.py`. `besser-dev` also covers the two test lists that
+  name every generator.
+- **Pull requests to BESSER target `development`**, not `master`.
+- **`pip install besser` no longer brings Django, `bocl` or database drivers**: they
+  are extras. `DjangoGenerator` and `SQLGenerator` raise on failure.
+- A missing parameter of a `TensorOp` is reported by `NN.validate()`, not by the
+  constructor. An object's link is read by the name of its `LinkEnd`. In PlantUML,
+  `Part --* Whole` puts the whole at the diamond.
+- `scaffold_generator.py` writes a generator whose output is the same on every run,
+  and names the registry in its next steps.
+
 ## [0.3.1] - 2026-09-11
 
 Re-verified against BESSER 7.16.1. The backend generator's output shape and the

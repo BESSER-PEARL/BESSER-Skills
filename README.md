@@ -4,13 +4,15 @@
 [![Agent Skills](https://img.shields.io/badge/agent--skills-compatible-brightgreen)](https://agentskills.io)
 [![Install with skills.sh](https://img.shields.io/badge/install-skills.sh-6f42c1)](https://skills.sh/besser-pearl/besser-skills)
 [![Release](https://img.shields.io/github/v/release/BESSER-PEARL/BESSER-Skills?color=orange&label=release)](https://github.com/BESSER-PEARL/besser-skills/releases/latest)
-[![BESSER](https://img.shields.io/badge/BESSER-v7.16.1-orange)](https://github.com/BESSER-PEARL/BESSER)
+[![BESSER](https://img.shields.io/badge/BESSER-v9.0.1-orange)](https://github.com/BESSER-PEARL/BESSER)
 
 > ⭐ **Part of [BESSER](https://github.com/BESSER-PEARL/BESSER)**, the open-source low-code platform that turns models into working apps. If this project is useful to you, please [star the main repo](https://github.com/BESSER-PEARL/BESSER) too.
 
 [Agent Skills](https://agentskills.io) for [BESSER](https://github.com/BESSER-PEARL/BESSER), the low-code model-driven engineering platform. These skills give AI coding agents deep knowledge of BESSER's metamodel, code generators, troubleshooting patterns, and contributor workflows -- without needing the full BESSER codebase in context.
 
-With these skills an agent can build **UML class models** -- classes, attributes, associations, inheritance -- plus state machines and chatbot agents, then generate working code (Python, SQL, REST APIs, Django, React, and more) straight from the model.
+With these skills an agent can build **UML class models** -- classes, attributes, associations, inheritance -- plus state machines and chatbot agents, then generate working code (Python, SQL, REST APIs, Django, Spring Boot, React, and more) straight from the model.
+
+They are checked against BESSER 9.0.1. Where the installed BESSER has the `besser` command, the agent works with it; where it does not, the agent uses the Python API. The skills cover both.
 
 The same knowledge lets an agent **draw correct UML class diagrams in B-UML and embed them straight into your Markdown docs** -- B-UML is BESSER's own model representation, so the diagram is valid, runnable, and *is* the model rather than a throwaway picture. See the dedicated [**uml-drawing**](https://github.com/BESSER-PEARL/uml-drawing) skill.
 
@@ -20,8 +22,10 @@ Works with any agent that supports the Agent Skills standard: **Claude Code**, *
 
 With these skills loaded, an agent can do **anything you'd do with BESSER** — not just class diagrams:
 
-- **Model it correctly.** Build a structurally-valid B-UML model of *any* kind — class/structural, object (instance), feature, OCL constraints, state machines, chatbot agents, GUI, deployment, neural networks, quantum circuits, project models — with multiplicities, associations, and inheritance that actually check out (`validate()`-passing, not freehand guesses).
-- **Generate working code — deterministically, then build on top.** Feed that one model to any of BESSER's **19 generators**: Python, Pydantic, SQLAlchemy, SQL, FastAPI/Backend, REST API, Django, WebApp, React, Flutter, Java, BAF, Qiskit, JSON Schema, JSON Object, RDF, Supabase, Terraform, PyTorch, TensorFlow. They're **template-based and deterministic** — the same model produces the same code on every run, so the output is reproducible and reviewable, not a one-off the LLM might rewrite differently next time. So the agent stops hand-writing boilerplate token by token: it generates the correct baseline (cheap and consistent) and spends its budget only where it matters — **customizing and extending on top** (safe-customization patterns live in `besser-generators`). Often the generated code is all you need; when it isn't, you start from a correct, consistent foundation instead of a blank file.
+- **Model it correctly.** Build a structurally-valid B-UML model of *any* kind — class/structural, object (instance), feature, OCL constraints, state machines, chatbot agents, GUI, deployment, BPMN, component diagrams, knowledge graphs, neural networks, quantum circuits, project models — with multiplicities, associations, and inheritance that actually check out (`validate()`-passing, not freehand guesses).
+- **Generate working code — deterministically, then build on top.** Feed that one model to any of BESSER's **26 generators**: Python, Java, Pydantic, test cases, Django, Spring Boot, FastAPI/Backend, REST API, WebApp, React, Flutter, SQLAlchemy, SQL, Supabase, JSON Schema, JSON Object, RDF, Alloy, BAF, Qiskit, Terraform, Docker Compose, BPMN, PyTorch, TensorFlow, time-series forecaster. They're **template-based and deterministic** — the same model produces the same code on every run, so the output is reproducible and reviewable, not a one-off the LLM might rewrite differently next time. So the agent stops hand-writing boilerplate token by token: it generates the correct baseline (cheap and consistent) and spends its budget only where it matters — **customizing and extending on top** (safe-customization patterns live in `besser-generators`). Often the generated code is all you need; when it isn't, you start from a correct, consistent foundation instead of a blank file.
+- **Change the model and keep your code.** Regenerating merges a model change into generated code you edited, and your own code lives in files no generator touches.
+- **Work from the command line** where the `besser` command is installed: start a project, change the model in place, build a chatbot agent, generate, test.
 - **Diagnose what breaks** — install, import, runtime, and deployment errors (`besser-troubleshooting`).
 - **Extend BESSER itself** — add generators, metamodels, tests, and docs, then open a PR (`besser-dev`).
 
@@ -31,8 +35,8 @@ The throughline: **one correct model, many trustworthy outputs.** The agent draw
 
 | Skill | Description |
 |-------|-------------|
-| [`besser-user`](skills/besser-user/SKILL.md) | End-user guide: UML class modeling (classes, associations, inheritance), object/feature/OCL/deployment/NN/quantum/project models, code generation, **drawing UML for documentation**, PlantUML, web editor (import & render) |
-| [`besser-generators`](skills/besser-generators/SKILL.md) | Per-generator operations (all 19 generators incl. Supabase & JSON-object), safe customization, template overrides |
+| [`besser-user`](skills/besser-user/SKILL.md) | End-user guide: UML class modeling (classes, associations, inheritance), object/feature/OCL/deployment/NN/quantum/BPMN/project models, the `besser` command, code generation, **drawing UML for documentation**, PlantUML, web editor (import & render) |
+| [`besser-generators`](skills/besser-generators/SKILL.md) | Per-generator operations (all 26 generators), regenerating without losing edits, safe customization |
 | [`besser-troubleshooting`](skills/besser-troubleshooting/SKILL.md) | Diagnosis guide for install, import, runtime, and deployment issues |
 | [`besser-dev`](skills/besser-dev/SKILL.md) | Contributor guide: adding generators, tests, docs, PR workflow |
 
@@ -157,8 +161,8 @@ Skills follow the [Agent Skills](https://agentskills.io) open standard. The agen
 
 | Skill | Triggers on |
 |-------|------------|
-| `besser-user` | Imports from `besser.BUML` or `besser.generators`, questions about modeling with BESSER, mentions of B-UML, or drawing a correct class diagram for documentation (even without code generation) |
-| `besser-generators` | Questions about generator output, safe customization, template overrides, generation errors |
+| `besser-user` | Imports from `besser.BUML` or `besser.generators`, the `besser` command, questions about modeling with BESSER, mentions of B-UML, or drawing a correct class diagram for documentation (even without code generation) |
+| `besser-generators` | Questions about generator output, regeneration, safe customization, template overrides, generation errors |
 | `besser-troubleshooting` | Error messages, import failures, installation problems, deployment issues related to BESSER |
 | `besser-dev` | Contributing to BESSER, adding generators, writing tests, documentation structure |
 
@@ -230,6 +234,7 @@ besser-skills/
     besser-user/
       SKILL.md
       references/                         # progressive-disclosure references
+        cli.md                            # the besser command
         class-diagram.md                  # class diagram (structural model) reference
         plantuml.md                       # PlantUML notation
         state-machines.md
@@ -239,7 +244,8 @@ besser-skills/
         object-models.md                  # object/instance models, links
         feature-models.md                 # software product lines
         ocl.md                            # OCL constraints
-        deployment.md                     # deployment models (Terraform)
+        deployment.md                     # cloud deployment models (Terraform)
+        other-models.md                   # BPMN, component, UML deployment, knowledge graph; importers
         neural-networks.md                # NN models (PyTorch/TF)
         quantum.md                        # quantum circuits (Qiskit)
         project.md                        # bundling models + metadata
@@ -248,17 +254,21 @@ besser-skills/
     besser-generators/
       SKILL.md
       references/
-        python-and-data.md                # Python, Java, Pydantic, JSON(Schema/Object), RDF
+        python-and-data.md                # Python, Java, Pydantic, JSON(Schema/Object), RDF, test cases, Alloy
         persistence.md                    # SQLAlchemy, SQL, Supabase
-        api-and-web.md                    # Backend, Django, WebApp, React, Flutter
-        agents-and-other.md               # BAF, Qiskit, Terraform, Pytorch, TF
+        api-and-web.md                    # Backend, Django, Spring Boot, WebApp, React, Flutter
+        agents-and-other.md               # BAF, Qiskit, Terraform, Docker Compose, BPMN, Pytorch, TF, forecaster
         debugging.md                      # generation-failure recipes
-    besser-troubleshooting/SKILL.md       # flat single-file quick-reference
+    besser-troubleshooting/
+      SKILL.md                            # quick reference, by symptom
+      references/
+        command-line.md                   # messages and exit statuses of the besser command
     besser-dev/
       SKILL.md
       references/
         adding-a-generator.md             # 6-step generator authoring + scaffold
         adding-a-metamodel.md             # new sub-DSL + JSON↔BUML converters
+        command-line.md                   # changing the besser command
         testing.md                        # pytest fixtures and conventions
         docs-and-build.md                 # Sphinx docs build + structure
         contributing-workflow.md          # code style, commits, PRs, CI/release

@@ -19,7 +19,7 @@
       "id": 3,
       "skill": "besser-generators",
       "prompt": "I generated a backend with BackendGenerator but I need to add custom validation logic to the API. If I edit main_api.py directly, will my changes survive the next generation? What's the right way to add custom endpoints?",
-      "expected_output": "Explains that generated files are overwritten on regeneration. Recommends the wrapper/extension pattern: create a separate file that imports the generated FastAPI app and adds custom routes. Should NOT recommend editing main_api.py directly.",
+      "expected_output": "Explains that generate() overwrites generated files, and that regenerate() merges edits but can leave a conflict. Recommends a separate file: extensions.py beside main_api.py, which the app loads, with the custom routes in setup(app) or before_routers(app). Should NOT recommend editing main_api.py directly.",
       "files": []
     },
     {
@@ -47,7 +47,7 @@
       "id": 7,
       "skill": "besser-dev",
       "prompt": "I want to add a new GraphQL generator to BESSER. What's the step-by-step process? Where do I put the files, how do I register it, and what tests should I write?",
-      "expected_output": "Step-by-step: create besser/generators/graphql/ package, implement GeneratorInterface, write Jinja2 templates, register in config/generators.py with GeneratorInfo, write tests in tests/generators/graphql/, and add docs in docs/source/generators/. Should include code examples for each step.",
+      "expected_output": "Step-by-step: create besser/generators/graphql/ package, implement GeneratorInterface, write Jinja2 templates, register with one GeneratorSpec entry in besser/generators/registry.py, write tests in tests/generators/graphql/, and add docs in docs/source/generators/. Should include code examples for each step.",
       "files": []
     },
     {
@@ -69,6 +69,20 @@
       "skill": "besser-generators",
       "prompt": "How do I generate PostgreSQL SQL DDL with SQLGenerator? Show the exact code.",
       "expected_output": "Shows that sql_dialect is passed to the SQLGenerator CONSTRUCTOR (e.g. SQLGenerator(model=..., output_dir=..., sql_dialect='postgresql')) and that generate() is called with NO arguments. Uses 'postgresql' (not 'postgres') and lists the valid dialects (sqlite, postgresql, mysql, mssql, mariadb, oracle). Must NOT call generate(sql_dialect=...), which would raise TypeError.",
+      "files": []
+    },
+    {
+      "id": 11,
+      "skill": "besser-user",
+      "prompt": "Our project has a model.py with a BESSER class model and a besser.toml. Add an optional isbn to Book and a Publisher class with a name, where a book has at most one publisher. Then update the generated code.",
+      "expected_output": "Checks once whether the command exists (besser --version). When it does, changes the model with besser model add-attribute, add-class and add-association (or one besser model batch) with correct notation (isbn:str?, publisher:Publisher[0..1], books:Book[*]) and then runs besser apply. Does NOT edit generated code or use --force. When the command is missing, falls back to editing the B-UML Python model and regenerating with the Python API, without trying to install another version or package to get the command.",
+      "files": []
+    },
+    {
+      "id": 12,
+      "skill": "besser-user",
+      "prompt": "Write a BESSER agent in Python whose state stores the user's name and greets them, using a Python function as the state's body, and generate it.",
+      "expected_output": "Builds an Agent with an initial state, intents and transitions, and a body function whose only parameter is annotated exactly 'session: Session', with Session imported from besser.BUML.metamodel.state_machine.state_machine. Reads the message from session.event.message and uses session.set, session.get and session.reply. Generates with BAFGenerator. Must NOT write 'def f(session):' without the annotation, use session.message, or set SimpleIntentClassifierConfiguration.",
       "files": []
     }
   ]

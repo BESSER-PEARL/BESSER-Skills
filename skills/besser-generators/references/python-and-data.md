@@ -6,7 +6,8 @@ serialization formats — no I/O layer, no UI.
 **Covers:** [`PythonGenerator`](#pythongenerator) ·
 [`JavaGenerator`](#javagenerator) · [`PydanticGenerator`](#pydanticgenerator) ·
 [`JSONSchemaGenerator`](#jsonschemagenerator) ·
-[`JSONObjectGenerator`](#jsonobjectgenerator) · [`RDFGenerator`](#rdfgenerator)
+[`JSONObjectGenerator`](#jsonobjectgenerator) · [`RDFGenerator`](#rdfgenerator) ·
+[`TestCaseGenerator`](#testcasegenerator) · [`AlloyGenerator`](#alloygenerator)
 
 ## PythonGenerator
 
@@ -21,7 +22,7 @@ gen.generate()
 | Input | `DomainModel` |
 | Output | Single file: `classes.py` |
 | Template | `python_classes_template.py.j2` |
-| Key behavior | All classes generated with bidirectional relationship setters. Classes sorted by inheritance for correct definition order. |
+| Key behavior | All classes generated with bidirectional relationship setters. Classes sorted by inheritance for correct definition order. A method without an implementation raises `NotImplementedError` when called, unless it is a getter, setter or predicate the generator can infer. |
 
 ## JavaGenerator
 
@@ -69,6 +70,11 @@ create the link and its attributes in one go:
 ```python
 {"rooms": [{"target": 101, "agreed_price": 90.0}]}
 ```
+
+**What a client may not send** (`backend=True`). The `<Class>Create` schema leaves
+out what the server owns: an `id` that is not a declared primary key, `createdAt` /
+`updatedAt`, derived and read-only attributes. Mark the attribute `is_id=True` when
+the client must supply it. A required `str` refuses an empty or blank value.
 
 An attribute the model marks optional stays optional in that payload. If you
 are hand-writing a client, send the link object rather than a bare id whenever
@@ -125,3 +131,34 @@ gen.generate()
 | Input | `DomainModel` |
 | Output | `vocabulary.ttl` (RDF Turtle) |
 | Use case | Publishing domain vocabularies for linked-data applications. |
+
+## TestCaseGenerator
+
+```python
+from besser.generators.testgen import TestCaseGenerator
+gen = TestCaseGenerator(model=domain_model, output_dir="./output")
+gen.generate()
+```
+
+| Aspect | Detail |
+|--------|--------|
+| Input | `DomainModel` |
+| Output | `test_hypothesis.py`: structural checks, property-based tests, and a test per OCL post-condition of a method |
+| Options | `module_name` (default `"classes"`): the module the tests import the classes from |
+| Note | It tests the output of `PythonGenerator`. Run it with `pytest` and `hypothesis` installed. For tests of a generated API, use `BackendGenerator(tests=True)` instead. |
+
+## AlloyGenerator
+
+```python
+from besser.generators.alloy import AlloyGenerator
+gen = AlloyGenerator(model=domain_model, output_dir="./output")
+gen.generate(scope=3)
+```
+
+| Aspect | Detail |
+|--------|--------|
+| Input | `DomainModel` with its OCL invariants |
+| Output | `model.als`, plus `date.als` and `strings.als` |
+| Options | of `generate()`: `scope` (objects per class, default 5) and `seed` |
+| Use case | Open `model.als` in the Alloy Analyzer (not part of BESSER) to see whether the multiplicities and invariants can hold together |
+| Error | `AlloyTranslationError` for what it cannot translate: association classes, multiple inheritance, `float`, `datetime` or `time` attributes, multi-valued attributes |

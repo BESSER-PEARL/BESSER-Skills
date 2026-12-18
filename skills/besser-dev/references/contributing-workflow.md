@@ -7,9 +7,14 @@
 - Import order: standard library, third-party, local modules.
 - `snake_case` functions/variables, `PascalCase` classes, `UPPER_CASE` constants.
 - No wildcard imports, no implicit re-exports.
-- 120-char line limit and pylint config live in `pyproject.toml`
-  (`[tool.pylint.'FORMAT']`); CI also runs `ruff check` on `besser/` with a
-  curated rule set. No black/pre-commit hooks are configured.
+- 120-char line limit. The `ruff` rules and the import layers live in
+  `pyproject.toml`. CI runs both; no black/pre-commit hooks are configured:
+
+  ```bash
+  pip install ruff import-linter==2.15
+  ruff check besser/
+  lint-imports
+  ```
 
 ## Commit messages
 
@@ -25,12 +30,15 @@ test: add round-trip tests for GUI model converter
 
 ## Pull request workflow
 
-1. Create a topic branch: `git checkout -b feature/add-my-generator`.
+1. Create a topic branch off `development`:
+   `git fetch upstream && git checkout -b feature/add-my-generator upstream/development`.
+   Prefixes: `feature/`, `fix/`, `docs/`, `refactor/`, `test/`, `chore/`.
 2. Make focused, logically grouped commits.
-3. Run tests locally: `python -m pytest` (see `testing.md`).
-4. Build docs: `cd docs && make html` (see `docs-and-build.md`).
-5. Rebase on latest `master`: `git fetch origin && git rebase origin/master`.
-6. Push and open PR against `master`.
+3. Run tests and linters locally (see `testing.md`).
+4. Build docs: `python docs/check_docs.py` (see `docs-and-build.md`).
+5. Rebase on latest `development`: `git fetch upstream && git rebase upstream/development`.
+6. Push and open the PR against **`development`**. GitHub proposes `master`, which
+   only holds releases: change it.
 7. Fill in the PR template: description, tests executed, extra context.
 8. Two maintainer approvals required for merge (one approval enough after 14 days).
 
@@ -54,11 +62,13 @@ go to the upstream WME repo.
 
 ## CI / Release
 
-- **CI**: `.github/workflows/ci.yml` runs pytest on every PR to
-  `master`/`development` (Python 3.11 and 3.12) plus a `ruff` lint job. Run
+- **CI**: `.github/workflows/ci.yml` runs on every PR to `master`/`development`:
+  pytest (Python 3.11 and 3.12), `ruff` and `lint-imports`, a comparison of the
+  OpenAPI schema with the editor's, a build of the wheel, and the docs check. Run
   tests locally before pushing too.
 - **Release**: triggered by creating a GitHub Release. The
   `python-publish.yml` workflow builds and publishes to PyPI using
   `PYPI_API_TOKEN`.
 - **Version**: defined in `setup.cfg` under `[metadata] version`.
-- **Release notes**: added as RST files in `docs/source/releases/`.
+- **Release notes**: one RST file per version in `docs/source/releases/v<major>/`,
+  listed in `docs/source/releases/v<major>.rst`.

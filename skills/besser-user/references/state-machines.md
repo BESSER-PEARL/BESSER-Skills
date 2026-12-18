@@ -63,7 +63,7 @@ as needed:
 
 ```python
 cancel_event = Event(name="cancel")
-pending.when_event(cancel_event).go_to(cancelled)
+initial.when_event(cancel_event).go_to(cancelled)
 confirmed.when_event(cancel_event).go_to(cancelled)   # same event, different source state
 ```
 
@@ -98,8 +98,8 @@ alarm_enabled = Condition(
 armed.when_event(motion_detected).with_condition(alarm_enabled).go_to(triggered)
 ```
 
-Every `Condition` source function must have the signature
-`(session, params)`:
+A `Condition` source function has the signature `(session, params)`. **In an
+`Agent` it takes `session` only** (see `agents.md`):
 
 - `session` — the `Session` object for the current user; use
   `session.get(key)` / `session.set(key, value)` to read and write
@@ -130,6 +130,9 @@ def send_email(session):
 
 confirmed.set_body(Body(name="send_email", callable=send_email))
 ```
+
+**For an `Agent`, always give a whole function**, not a bare statement as in 1 and
+2: the agent generator only emits functions. See `agents.md`.
 
 `session.reply(...)` is provided by the agent/chatbot **runtime**, not by the
 base `Session` metamodel class — the body source is stored verbatim and only
@@ -210,8 +213,9 @@ order.add_method(process_order)
 
 ## Generation
 
-State machines without NLP are typically embedded inside a larger
-application — there is no dedicated generator for plain state machines.
+No generator reads a plain state machine on its own. Two generators read it as the
+implementation of a class's method: `SpringBackendGenerator` writes a state enum
+and a transition switch, and `BackendGenerator` writes the method's endpoint.
 Use the BAFGenerator (see `agents.md`) when you want a runnable
 chatbot/agent. For embedding in your own code, walk the `sm.states`
 collection and each state's `state.transitions` (transitions live on the

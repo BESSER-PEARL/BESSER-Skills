@@ -10,6 +10,7 @@ wants to skip the Python metamodel API.
 from besser.BUML.notations.structuralPlantUML import plantuml_to_buml
 
 model = plantuml_to_buml("my_model.plantuml")
+model.validate()
 # `model` is a DomainModel — feed it to any generator
 ```
 
@@ -53,7 +54,7 @@ abstract class Publication { }
 
 Library "1" -- "0..*" Book : has
 Book "*" -- "1..*" Author : writtenBy
-Book <|-- Publication
+Publication <|-- Book
 @enduml
 ```
 
@@ -69,7 +70,12 @@ Book <|-- Publication
 ### Cardinality literals
 
 `"1"`, `"0..1"`, `"0..*"`, `"1..*"`, `"*"` — all accepted on either end of
-a `--` association line. Quotes are required.
+a `--` association line. Quotes are required: an association without them is
+dropped with a parser message on standard error, not an exception. Without a
+cardinality an end is `1`. Add `: name` too, or the association gets a default name.
+
+Attribute types are the B-UML names: `str`, `int`, `float`, `bool`, `date`,
+`datetime`, `time`, `timedelta`, or an enumeration. `String` raises `ValueError`.
 
 ### Inheritance and composition
 
@@ -78,7 +84,8 @@ a `--` association line. Quotes are required.
 | `Parent <|-- Child` | Child inherits from Parent |
 | `class Child extends Parent` | Same, alternative syntax |
 | `Whole *-- Part` | Composition (Whole owns Part) |
-| `Whole --* Part` | Composition (Part is owned by Whole) |
+| `Part --* Whole` | The same composition, written from the part |
+| `A --> B` | Association navigable only towards B |
 
 ## Gotchas
 

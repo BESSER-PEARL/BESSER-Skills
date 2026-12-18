@@ -9,12 +9,46 @@ optional for `DjangoGenerator`.
 ```python
 from besser.BUML.metamodel.gui import (
     GUIModel, Module, Screen,
+    Table, FieldColumn, LookupColumn, DataBinding,
     DataList, DataSourceElement,
     Button, ButtonType, ButtonActionType,
 )
 ```
 
-## Data binding
+With the `besser` command, `besser init --kind gui` writes a starter, and
+`besser model add-screen`, `add-menu`, `add-page`, `add-card` and `add-chart`
+build the screens: see `cli.md`.
+
+## Which list element for which generator
+
+| Target | Use | Result |
+|--------|-----|--------|
+| `WebAppGenerator`, `ReactGenerator` | `Table` with a `DataBinding` | a table with add, edit and delete |
+| `DjangoGenerator`, `FlutterGenerator` | `DataList` with `DataSourceElement`s | list and form pages |
+
+A `DataList` in a React app only displays the records. `DjangoGenerator` writes
+no list pages for a `Table`.
+
+## Tables (React and web app)
+
+```python
+book_table = Table(
+    name="book_table",
+    title="Books",
+    columns=[
+        FieldColumn(label="Title", field=title),     # a Property of the bound class
+        FieldColumn(label="Pages", field=pages),
+    ],
+    action_buttons=True,                             # add, edit, delete
+    show_pagination=True,
+    data_binding=DataBinding(domain_concept=book),   # a Class of your DomainModel
+)
+```
+
+`LookupColumn(label="Author", path=written_by, field=author_name)` shows an
+attribute of a related object, through an association end.
+
+## Data lists (Django and Flutter)
 
 `DataSourceElement` binds a domain class to a UI element, picking which
 fields appear. `DataList` groups one or more sources into a displayable
@@ -44,6 +78,10 @@ author_list = DataList(name="AuthorList", description="Shows authors",
 
 Mark exactly one screen as `is_main_page=True` — that is the landing page.
 
+`description` is the page's title: the React page file is named after it
+(`"Author management"`), so give each screen its own. `route_path="/authors"` sets
+the address.
+
 ```python
 home = Screen(
     name="Home",
@@ -56,12 +94,20 @@ authors_page = Screen(
     name="Authors",
     description="Author management",
     view_elements={author_list},
+    route_path="/authors",
 )
+
+to_authors = Button(
+    name="to_authors", description="", label="Authors",
+    buttonType=ButtonType.TextButton,
+    actionType=ButtonActionType.Navigate,
+    targetScreen=authors_page,
+)
+home.view_elements = {book_list, to_authors}
 ```
 
-If no screen is marked `is_main_page=True`, `DjangoGenerator` prints a
-warning and continues (incomplete views); `WebAppGenerator` may render an
-empty landing page.
+If no screen is marked `is_main_page=True`, `DjangoGenerator` logs
+`No main page found.` and continues; the React app opens on the first screen.
 
 ## Assembling the model
 
@@ -89,7 +135,7 @@ gen = WebAppGenerator(
     output_dir="./webapp",
 )
 gen.generate()
-# Run with: cd webapp && docker-compose up --build
+# Run with: cd webapp && docker compose up --build
 ```
 
 ## Gotchas

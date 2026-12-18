@@ -58,6 +58,8 @@ and to use the Python API when it is not there.
 - A missing parameter of a `TensorOp` is reported by `NN.validate()`, not by the
   constructor. An object's link is read by the name of its `LinkEnd`. In PlantUML,
   `Part --* Whole` puts the whole at the diamond.
+- The `B-UML → SVG` call drops the XML declaration, which the endpoint of BESSER 9.0.1
+  can write malformed.
 - `scaffold_generator.py` writes a generator whose output is the same on every run,
   and names the registry in its next steps.
 

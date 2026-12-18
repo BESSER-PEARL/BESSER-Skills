@@ -95,10 +95,10 @@ It is read from the installed BESSER, so it always matches it.
 
 ```bash
 besser model add-class Invoice number:str total:float paid:bool=false
-besser model add-attribute Customer source:str? score:int=0
+besser model add-attribute Customer "source:str?" score:int=0
 besser model set-enum Stage LEAD WON LOST
 besser model add-attribute Customer stage:Stage=LEAD
-besser model add-association billed invoices:Invoice[*] client:Customer[1]
+besser model add-association billed "invoices:Invoice[*]" "client:Customer[1]"
 besser model add-constraint Invoice "self.total >= 0" --name total_positive
 besser model add-method Invoice "apply_discount(rate:float)" --code "def apply_discount(self, rate: float): self.total = self.total * (1 - rate)"
 besser model rename Customer.source origin
@@ -114,7 +114,8 @@ besser model remove Customer.origin
 | `name:type=value` | with a default |
 | `role:Class[multiplicity]` | association end: `[1]` `[0..1]` `[*]` `[1..*]` `[n..m]` |
 
-In zsh, quote a word that holds `?`, `*` or `[`.
+Quote a word that holds `?`, `*` or `[`: zsh, the shell of macOS, stops with `no
+matches found` otherwise. The lines of a `batch` need no quotes for that.
 
 - Also: `add-parent`, `remove-parent`, `set-abstract`, `--parent` and `--abstract`
   of `add-class`, `--composite` of `add-association` (the **first** end is the
@@ -141,7 +142,7 @@ besser model add-menu
 besser model add-page Overview --main
 besser model add-card Overview "Number of books" count:Book
 besser model add-chart Overview "Publishers by country" count:Publisher --by country
-besser model add-association published publisher:Publisher[0..1] books:Book[*]
+besser model add-association published "publisher:Publisher[0..1]" "books:Book[*]"
 besser model add-column Book publisher.name
 ```
 

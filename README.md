@@ -90,8 +90,10 @@ The same B-UML works **two ways**:
 
   ```bash
   curl -X POST https://editor.besser-pearl.org/besser_api/get-svg \
-    -F "buml_file=@library.py;type=text/x-python" -o docs/img/library.svg
+    -F "buml_file=@library.py;type=text/x-python" | sed '1{/^<?xml/d;}' > docs/img/library.svg
   ```
+
+  (The `sed` drops the XML declaration, which BESSER 9.0.1 can write malformed.)
 
   …then `![Library](docs/img/library.svg)`. For a hand-tuned layout, Import →
   B-UML in the [web editor](https://editor.besser-pearl.org) and Export →

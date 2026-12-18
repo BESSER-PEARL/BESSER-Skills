@@ -104,7 +104,7 @@ env = Environment(
 
 BESSER keeps one list of its generators, `GENERATORS` in
 `besser/generators/registry.py`. The web editor's "Generate" menu, the Spec-Driven
-Agent and, where it exists, the `besser` command read it. Add one entry:
+Agent and, where it exists, the `besser` command read it. Add one entry at the end:
 
 ```python
 from besser.generators.registry import GeneratorSpec

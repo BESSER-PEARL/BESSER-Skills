@@ -94,10 +94,18 @@ imports it — see `references/delivering-models.md`.
 > class diagram, the deliverable is **B-UML** (the `.py` model and/or the same
 > model embedded in Markdown); when a rendered image is wanted, produce an
 > **SVG/PNG from the B-UML** — one call to BESSER's headless `B-UML → SVG`
-> endpoint (`POST https://editor.besser-pearl.org/besser_api/get-svg`, send the
-> `.py`), or Import → B-UML in the web editor, then export. A quick ASCII sketch
+> endpoint (below), or Import → B-UML in the web editor, then export. A quick ASCII sketch
 > is fine as an inline preview, but the authoritative artifact is always the
 > B-UML model — not Mermaid.
+
+```bash
+curl -sS -X POST https://editor.besser-pearl.org/besser_api/get-svg \
+  -F "buml_file=@library.py;type=text/x-python" | sed '1{/^<?xml/d;}' > library.svg
+```
+
+The `sed` drops the first line, the XML declaration: BESSER 9.0.1 can write it
+malformed, and then no viewer opens the file. The model is sent to a public server,
+so ask first when it is confidential.
 
 ## Reference layout
 

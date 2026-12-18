@@ -7,42 +7,38 @@ misbehaves.
 
 ## Generator produces no output (no file, no exception)
 
-1. Validate the model first: `model.validate()`. Fix any errors before
-   generating — many generators happily produce nothing for an invalid
-   model.
+1. Validate the model first: `model.validate()`. Fix the errors and read the
+   warnings: each names the generator it affects.
 2. Confirm `output_dir` exists or is writable. Generators auto-create it
    with `os.makedirs(..., exist_ok=True)`, but unusual permission setups
    can still fail.
-3. For `SQLGenerator`: output is produced by an internal subprocess. If
-   that subprocess fails, the error is *printed to stdout, not raised*.
-   Check the console — you may see a Python traceback there with no
-   exception bubbled up.
+3. For `TerraformGenerator`: a missing `config_file` or a provider other than
+   Google and AWS is only logged. Turn logging on:
+   `import logging; logging.basicConfig()`.
 
-## Generated `pydantic_classes.py` / `sql_alchemy.py` won't parse
+With the command, `besser generate` exits with status 1 and prints the last log
+lines when a generator wrote no file.
 
-- **Symptom**: `main_api.py` is fine but the Pydantic/SQLAlchemy files raise a
-  `SyntaxError` — often `leading zeros in decimal integer literals are not
-  permitted` — and won't import.
-- **Cause**: an **enum-typed attribute with a `default_value`**, e.g.
-  `Property(name="role", type=role, default_value=role.MEMBER)`. It's valid
-  B-UML (`validate()` passes), but these generators can't serialize an
-  enum-literal default — they dump the literal's raw `repr()` (the whole
-  enumeration object graph, including a timestamp like `13:37:05.00…`, which
-  parses as a leading-zero number).
-- **Fix**: remove the `default_value` from enum attributes (keep the enums
-  themselves). Set the initial value in the app/auth layer or as a DB column
-  default instead. Primitive defaults (`is_active: bool = True`, `0`, …)
-  round-trip fine; only enum-literal defaults break.
+## `InvalidDefaultValueError`
+
+The `default_value` of an attribute is not a literal of its type:
+
+- an enumeration: give the literal's **name** as a string,
+  `default_value="MEMBER"`, not the literal object;
+- `"abc"` for an `int`, an expression, or an empty default of a non-string type:
+  give a plain value, or leave the default out and set it in your own code.
 
 ## Generator produces wrong content
 
 - **Class names**: names with spaces or hyphens raise `ValueError` at
-  *model construction* time, not generation time. If you see odd output,
-  print `model.get_classes()` and check.
+  *model construction* time. Other invalid identifiers (`2nd`) raise
+  `InvalidIdentifierError` at generation time.
 - **Associations**: each `BinaryAssociation` needs exactly two ends. Each
   end's `type` must point to a class included in `model.types`.
 - **Inheritance**: circular inheritance (`A → B → A`) is caught by
   `model.validate()`.
+- **A rule is missing**: search the output for `NOT enforced`. See the
+  besser-user skill's `references/ocl.md`.
 
 ## SQLAlchemy / SQL specifics
 
@@ -52,19 +48,22 @@ misbehaves.
 - **Missing primary keys**: without an `is_id=True` attribute, SQLAlchemy
   auto-generates an `id` column. Mark one attribute as `is_id=True` if
   you need control.
+- **`NOT NULL constraint failed: book.id` on every create of a class with an
+  abstract parent**: the hierarchy has an `is_id` attribute. Use
+  `is_external_id=True` instead, or make the parent concrete.
 - **Association tables**: many-to-many produces a join table whose name
   is the association name, lowercased (not the class names).
 
 ## Django specifics
 
-- **Django not installed**: the generator runs `django-admin` as a
-  subprocess. Without `django` in the environment it fails.
-- **`"Warning: No main page found"`**: the GUIModel has no screen with
-  `is_main_page=True`. Generation continues but views may be incomplete.
-- **Project name conflicts**: if a project with the same name already
-  exists in the output directory, `django-admin startproject` fails.
-  Delete it or pick a different name.
-- **Subprocess errors are caught but not re-raised** — read console output.
+- **Django not installed**: `RuntimeError: The Django generator needs Django`.
+  Run `pip install "besser[django]"`.
+- **`CalledProcessError` from `startproject`**: the project name is not a valid
+  identifier (`my-shop`). Django's own message is printed above it.
+- **`No main page found`** (logged): the GUIModel has no screen with
+  `is_main_page=True`. Generation continues.
+- **The target folder holds something else**: generating over an earlier Django
+  project works; a non-empty folder without `manage.py` is refused.
 
 ## WebApp specifics
 
@@ -72,8 +71,11 @@ misbehaves.
   to access GUI elements. Always pass a `GUIModel`.
 - **Port conflicts**: defaults are 3000 / 8000 / 8765. Edit the generated
   `docker-compose.yml` if those are taken.
-- **Docker daemon not running**: `docker-compose up --build` requires
+- **Docker daemon not running**: `docker compose up --build` requires
   Docker to be active.
+- **`unable to open` / missing column after a model change**: the SQLite volume
+  holds the old tables. Remove it while you develop: `docker compose down -v`
+  (its data is lost).
 
 ## Backend specifics
 
@@ -81,6 +83,22 @@ misbehaves.
   emitted by `BackendGenerator`). Spell-check method strings.
 - **Docker image push fails**: `docker_image=True` requires the `docker`
   Python package and Docker Hub credentials in a config INI file.
+
+- **Your route in `extensions.py` is never called**: a generated route answers
+  first. The app logs which one at startup. Register yours in `before_routers(app)`.
+- **`500` after a model change**: the SQLite file in `data/` holds the old tables.
+  The message names the column. Delete the file while you develop.
+
+## regenerate() refuses
+
+| Error | Meaning | Do |
+|-------|---------|-----|
+| `UnrecordedOutputError` | Generated files, but no `.besser_generated.json` | `regenerate(adopt=True)` once with the model they came from |
+| `ConflictsPendingError` | Conflict markers of the last run are still there | Remove them, then run again |
+| `MergeNeedsPygit2Error` | There is an edit to merge and no merge library | `pip install "besser[regen]"` |
+| `NotRecordableError` | No `output_dir`, a generator that does not take part, or a Spec-Driven Agent app | Pass `output_dir`; else use `generate()` into another folder and compare |
+
+All are subclasses of `besser.generators.regeneration.RegenerationError`.
 
 ## Template rendering errors
 

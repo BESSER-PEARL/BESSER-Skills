@@ -52,9 +52,10 @@ attributes/association ends — BESSER only forbids spaces and hyphens, so
 both `written_by` and `writtenBy` are valid (this reference uses camelCase
 for association ends in places). Pick one and stay consistent.
 
-Using a Python keyword as a name (`class`, `type`, `id`, `list`, `import`,
-etc.) is not rejected — it logs a warning instead. Avoid them anyway: they
-will likely break generated code.
+A name must also be a valid identifier (`2nd`, `price$`): construction accepts
+it, but `validate()` reports an error and the Python generators refuse the model.
+Using a Python keyword as a name (`class`, `from`, `import`, ...) only logs a
+warning. Avoid them anyway: they break generated code.
 
 ## Classes and attributes
 
@@ -77,9 +78,22 @@ nickname = Property(name="nickname", type=StringType, is_optional=True)
 
 # is_id and is_optional are mutually exclusive — setting both raises ValueError
 
-# Read-only property — cannot be modified after creation
+# Read-only property — the server owns it: a generated API ignores a value a client sends
 created_at = Property(name="createdAt", type=DateTimeType, is_read_only=True)
+
+# Inclusive value range on an int or float — either bound can be set alone
+age = Property(name="age", type=IntegerType, min_value=0, max_value=130)
+
+# Several external ids on one class form one composite unique key
+room_number = Property(name="roomNumber", type=IntegerType, is_external_id=True)
 ```
+
+Prefer `min_value`/`max_value` to an OCL invariant for a simple bound: the SQL,
+SQLAlchemy, Pydantic, backend, Django and React generators all read it. A bound
+on another type, or a minimum above the maximum, raises `ValueError`.
+
+`is_derived=True` marks an attribute the server computes. The generated create
+schema leaves it out, so your own code has to set it.
 
 `is_abstract` is `False` by default. Abstract classes are typically used as
 parents in a generalization — see [Inheritance / generalizations](#inheritance--generalizations).
@@ -122,15 +136,18 @@ book_genre = Property(name="genre", type=genre)
 # Access literals by name: genre.FICTION, genre.SCIENCE
 ```
 
-> **Do not set a `default_value` on an enum-typed `Property`.** It is valid
-> B-UML and passes `validate()`, but the Pydantic and SQLAlchemy generators
-> cannot serialize an enum-literal default back to source — they emit the
-> literal's raw `repr()` (the whole enumeration object graph, including
-> timestamps), producing invalid Python (e.g. `SyntaxError: leading zeros in
-> decimal integer literals are not permitted`). The headless SVG endpoint
-> rejects it too. Leave the enum attribute without a default and set the
-> initial value in your app/auth layer or as a DB column default instead.
-> (Primitive defaults like `True` or `0` round-trip fine.)
+**Default of an enum attribute: the literal's name, as a string.**
+
+```python
+book_genre = Property(name="genre", type=genre, default_value="FICTION")
+```
+
+Do not pass the literal object (`default_value=genre.FICTION`): `validate()`
+accepts it, then the generators raise `InvalidDefaultValueError`. A name that is
+no literal of the enumeration is a `validate()` error.
+
+The same error comes from any default that is not a literal of the attribute's
+type, such as `"abc"` for an `int` or an expression.
 
 ## Associations
 
@@ -153,12 +170,12 @@ name:
 
 ```python
 # WRONG — Doctor has two opposite ends both named "appointments"
-Property(name="appointments", type=appointment, ...)  # in association 1
-Property(name="appointments", type=patient, ...)      # in association 2
+Property(name="appointments", type=appointment)  # in association 1
+Property(name="appointments", type=patient)      # in association 2
 
 # CORRECT — distinct names
-Property(name="appointments", type=appointment, ...)
-Property(name="patients",     type=patient, ...)
+Property(name="appointments", type=appointment)
+Property(name="patients",     type=patient)
 ```
 
 `Multiplicity(min, max)` — `max` accepts `"*"` or `UNLIMITED_MAX_MULTIPLICITY`
@@ -185,6 +202,9 @@ followed_by = Property(name="followedBy", type=user, multiplicity=Multiplicity(0
 follow_rel  = BinaryAssociation(name="follow_rel", ends={follows, followed_by})
 ```
 
+At least one end must stay navigable, and in a composition the part end must be.
+`BinaryAssociation` raises `ValueError` otherwise.
+
 A `BinaryAssociation` can also connect a class to itself (self-referential).
 Both ends have the same `type` — give them distinct names:
 
@@ -209,8 +229,11 @@ in_library = Property(name="inLibrary", type=library, multiplicity=Multiplicity(
 lib_book   = BinaryAssociation(name="lib_book", ends={has_books, in_library})
 ```
 
-A quick check: `is_composite=True` should always be on the end with the
-lower-bound multiplicity of `1` (the part can belong to at most one whole).
+A quick check: the upper bound of the `is_composite=True` end is `1`, since a
+part belongs to at most one whole. `validate()` warns `Part with several wholes:`
+when it is not, which usually means the flag is on the wrong end.
+
+Generated backends delete the parts with their whole.
 
 ## Association classes
 
@@ -220,8 +243,8 @@ first, then wrap it with `AssociationClass`.
 
 ```python
 # Classes
-person  = Class(name="Person",  attributes={...})
-project = Class(name="Project", attributes={...})
+person  = Class(name="Person",  attributes={Property(name="name",  type=StringType)})
+project = Class(name="Project", attributes={Property(name="title", type=StringType)})
 
 # Underlying association
 person_end  = Property(name="person",  type=person,  multiplicity=Multiplicity(0, "*"))
@@ -334,9 +357,18 @@ decrease_stock.code = """def decrease_stock(self, qty: int):
 book.methods = {decrease_stock}
 ```
 
-`MethodImplementationType.BAL` is the alternative — used by
-`BackendGenerator` to auto-generate REST endpoints. See the
-besser-generators skill for details on both modes.
+Other implementation types:
+
+| `MethodImplementationType` | Holds |
+|----------------------------|-------|
+| `CODE` | a Python function in `code` |
+| `BAL` | BESSER Action Language in `code` |
+| `STATE_MACHINE` | `state_machine=` a `StateMachine` |
+| `QUANTUM_CIRCUIT` | `quantum_circuit=` a `QuantumCircuit` |
+| `NEURAL_NETWORK` | `neural_network=` an `NN` |
+
+`BackendGenerator` writes a REST endpoint for every method. One without an
+implementation answers `501`. See the besser-generators skill for the body rules.
 
 ## Assembling the model
 
@@ -369,18 +401,32 @@ if not result["success"]:
 model.validate()  # raises ValueError listing all errors if invalid
 ```
 
-Always call `validate()` before generating. The seven checks it runs:
+Always call `validate()` before generating.
 
-- generalization references class not in `types`
-- association end references type not in `types`
-- multiplicity bounds are impossible (`min` above `max`)
-- OCL constraint context not in `types`
+**Errors** stop you. The generated code would not run:
+
+- a generalization, association end, attribute type or constraint context that
+  is not in `types`
+- impossible multiplicity bounds (`min` above `max`)
 - circular inheritance
-- an attribute shadows one of the same name in a parent class
-- **a method shares its name with an attribute or an association end of the
+- an attribute that shadows one of a parent class
+- two association ends of one name reachable from a class, inherited ones included
+- a name that is not a valid identifier
+- an enumeration default that names none of its literals
+- an association with no navigable end, or a composition whose part end is not navigable
+- **a method that shares its name with an attribute or an association end of the
   same class**
 
-That last one bites in a way worth spelling out. Generated code reaches an
+**Warnings** are legal UML that breaks some generators. Read them too: each says
+which generator is affected and how to fix the model. The common ones are
+`Mandatory creation cycle:`, `Python keyword name:`, `Class names differ only in
+case:`, `Join table name clash:`, `Attribute 'id' is not the identifier:`,
+`Empty enumeration:`, `Class-typed attribute:` (use an association instead),
+`Isolated class:` and `Part with several wholes:`.
+
+`validate()` does not parse OCL text: see `ocl.md`.
+
+The last error is worth spelling out. Generated code reaches an
 attribute and a method through the same name, so an object cannot carry both:
 declare `check_in` as a date *and* as a method and one of them becomes
 unreachable — a body reading `self.check_out - self.check_in` subtracts two

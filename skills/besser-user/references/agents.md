@@ -4,6 +4,29 @@ Agents extend state machines with NLP — intents, entities, and platform
 adapters. The `BAFGenerator` produces a runnable agent script plus config.
 For plain state machines (no NLP), see `state-machines.md`.
 
+With the `besser` command, `besser init --kind agent` and `besser model
+add-intent`, `add-state`, `add-transition`, ... build the same model without
+writing this Python: see `cli.md`.
+
+**Rules that decide whether the generated agent starts.** The generator does not
+report these mistakes. The agent stops when you run it:
+
+1. A body is a whole function with one parameter written exactly
+   `session: Session`: `def greet(session: Session):`. Import `Session` from
+   `besser.BUML.metamodel.state_machine.state_machine`. BESSER 9.0.1 copies the
+   signature as you wrote it, and the agent framework refuses any other one
+   (`BodySignatureError`).
+2. A condition function also takes `session` only. A second `params` parameter
+   gives `Wrong Event Condition Function Signature!`.
+3. Do not use `SimpleIntentClassifierConfiguration`: the generated code passes
+   arguments the agent framework no longer takes (`TypeError: ... unexpected
+   keyword argument 'num_words'`). Leave the classifier unset instead.
+4. Put a `CustomCodeAction` alone in its body. BESSER 9.0.1 keeps the function and
+   drops the other actions. Send the text from the function with
+   `session.reply(...)`.
+5. A function is copied alone: put its imports inside it, and do not use variables
+   of your model file.
+
 ## Table of contents
 
 - [Imports](#imports)
@@ -37,14 +60,15 @@ from besser.BUML.metamodel.state_machine.agent import (
     Intent, IntentParameter,
     BaseEntity, BaseEntityImpl, CustomEntity, EntityEntry,
     # Intent classifier configuration
-    SimpleIntentClassifierConfiguration,
     LLMIntentClassifierConfiguration, LLMSuite,
     # Agentic primitives
     ReasoningState, Tool, Skill, Workspace,
     # File handling
     File,
 )
-from besser.BUML.metamodel.state_machine.state_machine import Body, CustomCodeAction
+from besser.BUML.metamodel.state_machine.state_machine import (
+    Body, Condition, CustomCodeAction, Session,
+)
 ```
 
 ## Creating an agent
@@ -72,23 +96,19 @@ tg = agent.use_telegram_platform()
 Both methods are idempotent — calling them twice returns `None` the second
 time without duplicating the platform.
 
-**WebSocket platform — rich reply methods** (call from body code via `session`):
+Rich replies (buttons, Markdown, files, charts) are actions: see
+[State behavior / actions](#state-behavior--actions). Inside a body function the
+platform is the variable `platform`, not the name you gave it in the model file:
 
 ```python
-ws.reply_options(session, ["Option A", "Option B", "Option C"])
-ws.reply_file(session, file_obj)
-ws.reply_dataframe(session, df)
-ws.reply_plotly(session, fig)
-ws.reply_location(session, latitude=48.85, longitude=2.35)
+def send_chart(session: Session):
+    import plotly.express as px
+    platform.reply_plotly(session, px.bar(x=["a", "b"], y=[1, 2]))
 ```
 
-**Telegram platform — rich reply methods**:
-
-```python
-tg.reply_file(session, file_obj, message="Here is the file")
-tg.reply_image(session, file_obj, message="Here is the image")
-tg.reply_location(session, latitude=48.85, longitude=2.35)
-```
+WebSocket has `reply_markdown`, `reply_options`, `reply_file`, `reply_image`,
+`reply_dataframe`, `reply_plotly` and `reply_location`. Telegram has `reply_file`,
+`reply_image` and `reply_location`.
 
 ## States
 
@@ -102,14 +122,9 @@ The first state must be `initial=True` — the metamodel raises `ValueError`
 otherwise. State names must not collide with intent names (case-insensitive
 — validation catches this).
 
-To override the intent classifier for a specific state, pass `ic_config=`:
-
-```python
-expert_state = agent.new_state(
-    name="expert",
-    ic_config=SimpleIntentClassifierConfiguration(num_epochs=100),
-)
-```
+To override the intent classifier for a specific state, pass
+`ic_config=LLMIntentClassifierConfiguration(...)`, see
+[Intent classifier configuration](#intent-classifier-configuration).
 
 A state can also be registered as a global entry point for an intent — the
 agent jumps to it from any state when that intent matches:
@@ -152,6 +167,11 @@ size_entity = agent.new_entity(
         "large":  ["L", "big"],
     },
 )
+topping_entity = agent.new_entity(
+    name="topping",
+    description="Pizza topping",
+    entries={"cheese": ["mozzarella"], "mushroom": ["champignon"]},
+)
 ```
 
 ### Slot-filling — adding parameters to an intent
@@ -168,13 +188,12 @@ order_pizza.parameter(name="size_param",    fragment="size",    entity=size_enti
 order_pizza.parameter(name="topping_param", fragment="topping", entity=topping_entity)
 ```
 
-At runtime, `session.predicted_intent` holds the matched intent; read
-extracted slot values via `session.predicted_intent.get_parameter(name)`:
+At runtime, `session.event.predicted_intent` holds the matched intent; read
+extracted slot values via its `get_parameter(name)`:
 
 ```python
-def show_order(session):
-    pred = session.predicted_intent
-    size_match = pred.get_parameter("size_param")
+def show_order(session: Session):
+    size_match = session.event.predicted_intent.get_parameter("size_param")
     if size_match:
         session.reply(f"Size: {size_match.value}")
 ```
@@ -204,11 +223,16 @@ routing.when_variable_matches_operation(
     target="expert",
 ).go_to(expert_state)
 
-routing.when_variable_matches_operation(
-    var_name="score",
-    operation=operator.ge,
-    target=80,
-).go_to(pass_state)
+```
+
+**Numbers: use a condition function.** BESSER 9.0.1 writes the target as text
+(`operator.ge, '80'`), so comparing a number fails at run time:
+
+```python
+def passed(session: Session):
+    return (session.get("score") or 0) >= 80
+
+routing.when_condition(Condition(name="passed", callable=passed)).go_to(pass_state)
 ```
 
 ### File-received transitions
@@ -228,6 +252,9 @@ initial.when_file_received(allowed_types="image").go_to(image_handler)
 greeting.go_to(initial)   # immediately moves to initial after greeting body runs
 ```
 
+It must be the only transition of its state. `validate()` reports an error
+otherwise.
+
 ## State behavior / actions
 
 ```python
@@ -242,12 +269,27 @@ Actions available in a body:
 |--------|--------|
 | `AgentReply(message=...)` | Send a static text reply |
 | `LLMReply(prompt=..., llm_name=...)` | Generate a reply via a registered LLM |
+| `LLMChatReply(prompt=..., llm_name=...)` | The same, with the conversation so far |
 | `RAGReply(rag_db_name=..., prompt=...)` | Reply using a registered RAG pipeline |
 | `DBReply(...)` | Query a database and reply with the result |
-| `CustomCodeAction(source="...")` | Run arbitrary Python (advanced) |
+| `WebCrawlLLMReply(initial_url=..., ...)` | An LLM answers from crawled web pages |
+| `WebSocketReplyMarkdown(message=...)`, `WebSocketReplyHTML(...)`, `WebSocketReplySpeech(...)` | Formatted text or speech |
+| `WebSocketReplyOptions(options=[...], label=...)` | Buttons to choose from |
+| `WebSocketReplyLocation(latitude=..., longitude=...)` | A place |
+| `GUIReplyAction(gui_id=..., is_form=...)` | A `GUIModel` registered with `agent.add_gui_model(id, gui)`; react with `state.when_form_submitted(form_id)` |
+| `CustomCodeAction(source="def f(session: Session): ...")` | Run a Python function (alone in its body) |
 
 Both `prompt=` and `llm_name=` on `LLMReply` are optional — omitting
 `llm_name` uses the agent's `default_llm_name`.
+
+Options shared by several actions:
+
+- `use_session_vars=True` on a text reply replaces `{name}` with
+  `session.get("name")`.
+- `store_in_session="key"` on an LLM, RAG, database or web reply keeps the result;
+  `send_reply=False` does not send it.
+- `input_prompt_mode="custom"` with `custom_input_prompt=...` gives the LLM that
+  text instead of the user's last message.
 
 ## LLM integration
 
@@ -256,23 +298,26 @@ automatically becomes the default.
 
 ```python
 agent.new_llm(
-    name="gpt4o",
+    name="gpt-4o",                    # the model id, as the provider names it
     provider="openai",
-    parameters={"model_name": "gpt-4o"},
+    parameters={"temperature": 0.2},  # passed on to the provider's API
     num_previous_messages=5,          # how many prior turns to include
-    global_context="You are a helpful support agent.",
 )
 ```
 
-Supported `provider` values: `"openai"`, `"huggingface"`, `"huggingface_api"`,
-`"replicate"`.
+**`name` is the model id**, not an alias of yours: the generated agent sends it to
+the provider. The API key goes in the generated `config.yaml`, never in the model.
+
+Supported `provider` values: `openai`, `anthropic`, `google`, `mistral`,
+`deepseek`, `meta`, `qwen`, `xai`, `groq`, `together`, `openrouter`, `ollama`,
+`huggingface`, `huggingface_api`, `replicate`.
 
 Change the default after registering multiple LLMs:
 
 ```python
-agent.new_llm(name="fast_model", provider="openai", parameters={"model_name": "gpt-4o-mini"})
-agent.new_llm(name="smart_model", provider="openai", parameters={"model_name": "gpt-4o"})
-agent.set_default_llm("smart_model")
+agent.new_llm(name="gpt-4o-mini", provider="openai")
+agent.new_llm(name="qwen3:8b", provider="ollama")
+agent.set_default_llm("gpt-4o-mini")
 ```
 
 Use an LLM in a body via `LLMReply`:
@@ -281,7 +326,7 @@ Use an LLM in a body via `LLMReply`:
 support.set_body(Body(name="answer", actions=[
     LLMReply(
         prompt="Answer the user's support question concisely.",
-        llm_name="smart_model",   # omit to use default
+        llm_name="gpt-4o-mini",   # omit to use default
     )
 ]))
 ```
@@ -305,7 +350,7 @@ vector_store = RAGVectorStore(
 )
 
 splitter = RAGTextSplitter(
-    splitter_type="recursive",
+    splitter_type="recursive_character",
     chunk_size=500,
     chunk_overlap=50,
 )
@@ -314,11 +359,15 @@ rag = agent.new_rag(
     name="company_docs",
     vector_store=vector_store,
     splitter=splitter,
-    llm_name="gpt4o",   # must be a registered LLM name
+    llm_name="gpt-4o",   # must be a registered LLM name
     k=4,                # number of retrieved chunks
     num_previous_messages=0,
 )
 ```
+
+The generator creates a folder named after the RAG in lower case
+(`company_docs/`). Put the PDF files there before you start the agent: it stops at
+start-up when the folder is empty.
 
 Use in a body via `RAGReply`:
 
@@ -343,58 +392,47 @@ query_state.set_body(Body(name="db_query", actions=[
         db_query_mode="llm_query",     # "llm_query" | "sql"
         db_operation="select",         # "any" | "select" | "insert" | "update" | "delete"
         db_sql_query=None,             # raw SQL string; used when db_query_mode="sql"
-        llm_name="gpt4o",             # required when db_query_mode="llm_query"
+        llm_name="gpt-4o",           # used when db_query_mode="llm_query"
     )
 ]))
 ```
 
 ## Intent classifier configuration
 
-The intent classifier maps free-text input to intents. Set a default for the
-whole agent, or override per state.
+The intent classifier maps free-text input to intents. **Usually you set
+nothing**:
 
-### SimpleIntentClassifierConfiguration (local neural network)
+- an agent with an LLM classifies with its default LLM;
+- an agent without an LLM uses a small local neural network trained on the
+  training sentences. It needs PyTorch
+  (`pip install "besser-agentic-framework[torch]"`), and the generator warns
+  about it.
 
-```python
-ic = SimpleIntentClassifierConfiguration(
-    num_words=1000,
-    num_epochs=300,
-    embedding_dim=128,
-    input_max_num_tokens=15,
-    discard_oov_sentences=True,
-    check_exact_prediction_match=True,
-    activation_last_layer='sigmoid',
-    activation_hidden_layers='tanh',
-    lr=0.001,
-)
-agent.default_ic_config = ic
-```
+Set one only to choose another LLM or what it reads, for the whole agent or per
+state. The metamodel also has `SimpleIntentClassifierConfiguration` for the local
+network, but an agent generated with it does not start (rule 3 above).
 
 ### LLMIntentClassifierConfiguration (LLM-based)
 
 ```python
 llm_ic = LLMIntentClassifierConfiguration(
     llm_suite=LLMSuite.openai,
-    parameters={"model_name": "gpt-4o"},
     use_intent_descriptions=True,    # use intent description= field
     use_training_sentences=False,
     use_entity_descriptions=True,
     use_entity_synonyms=True,
-    llm_name="gpt4o",               # must be a registered LLM name
+    llm_name="gpt-4o",              # must be a registered LLM name
 )
 agent.default_ic_config = llm_ic
 ```
 
 `LLMSuite` values: `openai`, `huggingface`, `huggingface_inference_api`,
-`replicate`.
+`replicate`, `ollama`.
 
 Override for a single state:
 
 ```python
-specialized = agent.new_state(
-    name="specialized",
-    ic_config=SimpleIntentClassifierConfiguration(num_epochs=100),
-)
+specialized = agent.new_state(name="specialized", ic_config=llm_ic)
 ```
 
 ## ReasoningState
@@ -405,7 +443,7 @@ workspaces to complete multi-step tasks — no hand-written body needed.
 ```python
 reasoning = agent.new_reasoning_state(
     name="reasoning",
-    llm="gpt4o",                  # registered LLM name
+    llm="gpt-4o",                 # registered LLM name
     initial=False,
     max_steps=8,                  # maximum tool-call iterations
     enable_task_planning=True,    # let the LLM plan sub-tasks
@@ -421,7 +459,7 @@ configure behavior via the constructor parameters instead.
 Transition to and from a reasoning state like any other state:
 
 ```python
-routing.go_to(reasoning)
+initial.when_no_intent_matched().go_to(reasoning)
 reasoning.go_to(initial)
 ```
 
@@ -473,31 +511,23 @@ the workspace) and errors when `path` is empty or `max_read_bytes <= 0`.
 
 ## Session object in body code
 
-`CustomCodeAction` and `callable=` bodies receive a `session` object
-(`AgentSession`). Key attributes and methods:
+`CustomCodeAction` and `callable=` bodies run on the BESSER Agentic Framework
+(BAF) and receive **its** session object. What the user sent is on
+`session.event`:
 
 ```python
-# Standard (inherited from Session)
-session.get("key")              # read a per-user variable
-session.set("key", value)       # write a per-user variable
-session.reply("message")        # send a text reply to the user
-
-# Agent-specific
-session.message                 # the raw text the user sent
-session.predicted_intent        # IntentClassifierPrediction or None
-session.file                    # File object if a file was received
-session.chat_history            # typed list[tuple[str, int]] in the metamodel
+def handle(session: Session):
+    session.set("name", "Ana")               # write a per-user variable
+    name = session.get("name")               # read it (None when unset)
+    text = session.event.message             # the raw text the user sent
+    pred = session.event.predicted_intent    # the matched intent, see above
+    session.reply(f"{name}: {text}")         # send a text reply
 ```
 
-Reading a matched intent's extracted parameter values:
+After `when_file_received`, the file is `session.event.file`.
 
-```python
-def handle_order(session):
-    pred = session.predicted_intent
-    size = pred.get_parameter("size_param")
-    if size:
-        session.reply(f"Ordered size: {size.value}")
-```
+The metamodel's `AgentSession` lists `message`, `predicted_intent`, `file`
+and `chat_history`. The running session does not have them: do not use them.
 
 ## Validation
 
@@ -517,6 +547,10 @@ What it checks:
 
 - **State/intent name collisions** (error) — a state and an intent share the
   same name (case-insensitive)
+- **An automatic transition next to another one** (error) — `go_to` without a
+  trigger must be the only transition of its state
+- **Unregistered GUI** (error) — a `GUIReplyAction` whose `gui_id` was not added
+  with `add_gui_model`
 - **Unregistered intent in transition** (error) — `when_intent_matched`
   references an intent not added to the agent
 - **Unregistered LLM references** (error) — `LLMReply`, `DBReply`,
@@ -543,9 +577,20 @@ gen.generate()
 Outputs:
 
 - `{agent_name}.py` — the agent script
-- `config.yaml` — runtime configuration
-- `readme.txt` — quick start instructions
-- optional RAG subdirectories if the agent uses retrieval
+- `config.yaml` — runtime configuration: ports, API keys, databases
+- `readme.txt` — quick start instructions, with the BAF version to install
+- `tools.py` and `skills/` if the agent has tools or skills
+- one folder per RAG, for its PDF files
+
+Run it with `python {agent_name}.py` in that folder. Never print or commit the
+keys in `config.yaml`. Generating again overwrites it, so keep your own copy.
+
+**Check before you hand it over**: every body function in the generated file must
+read `def name(session: Session):`.
+
+```bash
+grep -nE "def [A-Za-z_0-9]+\(session[,)]" agent_output/helpdesk.py   # must print nothing
+```
 
 See the besser-generators skill for `BAFGenerator` options:
 `generation_mode` (FULL / PERSONALIZED_ONLY / CODE_ONLY), `config_path`,
@@ -555,18 +600,12 @@ See the besser-generators skill for `BAFGenerator` options:
 
 ```python
 from besser.BUML.metamodel.state_machine.agent import (
-    Agent, AgentReply, LLMReply,
-    WebSocketPlatform,
-    SimpleIntentClassifierConfiguration,
-    BaseEntityImpl,
+    Agent, AgentReply,
 )
-from besser.BUML.metamodel.state_machine.state_machine import Body, CustomCodeAction
+from besser.BUML.metamodel.state_machine.state_machine import Body, Session
 
 agent = Agent(name="helpdesk")
 agent.use_websocket_platform()
-
-# Default intent classifier
-agent.default_ic_config = SimpleIntentClassifierConfiguration(num_epochs=200)
 
 # Entities
 product_entity = agent.new_entity(
@@ -602,9 +641,8 @@ greeting.set_body(Body(name="greet", actions=[
     AgentReply(message="Hello! How can I help you?"),
 ]))
 
-def show_product(session):
-    pred = session.predicted_intent
-    p = pred.get_parameter("product_param")
+def show_product(session: Session):
+    p = session.event.predicted_intent.get_parameter("product_param")
     session.reply(f"Adding {p.value if p else 'item'} to your cart!")
 
 buying.set_body(Body(name="show_product", callable=show_product))

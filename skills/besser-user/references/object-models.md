@@ -116,9 +116,10 @@ author_obj = Object(name="Author_Object", classifier=author, slots=[
 ])
 
 # --- a link (instance of book_author_association) ---
-# Each LinkEnd binds an association end (Property) to an object.
-book_end   = LinkEnd(name="book_end",   association_end=publishes,  object=book_obj)
-author_end = LinkEnd(name="author_end", association_end=written_by, object=author_obj)
+# Each LinkEnd binds an association end (Property) to an object. Give it the name of
+# that association end: the object is later read by the LinkEnd's name.
+book_end   = LinkEnd(name="publishes", association_end=publishes,  object=book_obj)
+author_end = LinkEnd(name="writtenBy", association_end=written_by, object=author_obj)
 author_book_link = Link(
     name="author_book_link",
     association=book_author_association,
@@ -214,14 +215,10 @@ Object header is `Object <name>` (optionally `Object <name> : <ClassName>`);
 slots are `key: value` (string, number, or `dd/mm/yyyy` date); link operators
 are `<|--`, `o--`, `--`, `..`, `-->`, `..>` with an optional `: linkName`.
 
-> **This notation is effectively non-functional in v7.8.3.** Every test in
-> `tests/BUML/notations/objectPlantUML/` is `@pytest.mark.skip`-ed with the
-> reason *"The PlantUML parser for Object models dont create DataValue objects,
-> we need to fix it."* The listener builds `Object`s with `classifier="not
-> found"` (a string, not a resolved `Class`), stores raw text as
-> `AttributeLink` values instead of `DataValue`s, and creates `Link`s with
-> `association=None`. Such objects will not pass `ObjectModel.validate()`.
-> For real work, build object models with the Python API above. (The BESSER
+> **This notation does not give you a usable object model.** The listener sets
+> each object's `classifier` to the string `"not found"` instead of a `Class`
+> and knows nothing of your domain model, so the result cannot be validated
+> against it. Build object models with the Python API above. (The BESSER
 > docs also show the import path `besser.BUML.notations.od.*`, which does
 > **not** exist — the real package is `besser.BUML.notations.objectPlantUML`.)
 
@@ -237,8 +234,10 @@ are `<|--`, `o--`, `--`, `..`, `-->`, `..>` with an optional `: linkName`.
   `datetime.date`, `datetime`→`datetime.datetime`, `time`→`datetime.time`,
   `timedelta`→`datetime.timedelta`, `any`→any `object`); otherwise `TypeError`.
 - **`ObjectModel(... objects=...)`**, not `instances=`. The constructor keyword
-  is `objects` (a `set`); `instances` is a read-only derived property. (The
-  BESSER docs show `instances={...}` — that is wrong.)
+  is `objects` (a `set`); `instances` is a read-only derived property. (A
+  BESSER docs page shows `instances={...}`, which raises `TypeError`.)
+- **A link is read by its `LinkEnd` name.** `author_obj.publishes` works only when
+  a `LinkEnd` is named `publishes`. The fluent API names them for you.
 - **Don't put `Link`s in the model.** Constructing a `Link` auto-registers it on
   its connected objects; `ObjectModel.links` is computed from those objects.
 - **`obj.name` vs `obj.name_`.** If the class has a `name` attribute, `obj.name`

@@ -48,6 +48,10 @@ When you deliver a `.py` file, tell the user:
    python library_model.py
    ```
 
+   When the `besser` command is there, `besser validate library_model.py` and
+   `besser generate python library_model.py -o out` do the same without the
+   commented-out generator call (see `cli.md`).
+
 2. **Import it into the web editor** at https://editor.besser-pearl.org —
    use the editor's **Import** option and choose the **B-UML** format to
    load the `.py` model and edit it visually. (The editor imports and

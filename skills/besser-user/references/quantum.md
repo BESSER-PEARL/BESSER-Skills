@@ -141,6 +141,7 @@ QiskitGenerator(
     output_dir: str = None,
     backend_type: str = "aer_simulator",
     shots: int = 1024,
+    provider: str = "ibm",
 )
 ```
 
@@ -151,6 +152,10 @@ QiskitGenerator(
   `"ibm_quantum"` (held in `VALID_BACKENDS`). Any other value raises
   `ValueError("Invalid backend: ...")` at construction time.
 - `shots` (default `1024`) is inlined into the generated execution code.
+- `provider` is `"ibm"` (the backends below) or `"quobly"`, Quobly's Pioneer P10
+  emulator (`pip install quobly-alloy`). With `quobly`, `aer_simulator` runs
+  without noise, `fake_backend` with the noise model, and `ibm_quantum` raises
+  `ValueError`.
 
 What each backend emits in the generated script:
 

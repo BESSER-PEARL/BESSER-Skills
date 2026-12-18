@@ -24,9 +24,13 @@ Converters translate between frontend JSON and B-UML objects:
 
 ```
 besser/utilities/web_modeling_editor/backend/services/converters/
-  json_to_buml/process_your_dsl.py    # JSON → BUML
-  buml_to_json/your_dsl_to_json.py    # BUML → JSON
+  json_to_buml/your_dsl_diagram_processor.py    # JSON → BUML
+  buml_to_json/your_dsl_diagram_converter.py    # BUML → JSON
 ```
+
+UML diagrams travel as `{nodes, edges}` (the v4 format). The fields per type are in
+`docs/source/migrations/uml-v4-shape.md`: update it with your converter. An older
+`{elements, relationships}` diagram is refused, so do not write a reader for it.
 
 Converters must be symmetric: any feature supported in one direction must
 work in the other. Test round-trips: `JSON → BUML → JSON` should produce the
@@ -51,9 +55,25 @@ def validate(self, raise_exception=True):
 
 ## Step 4: Wire into backend
 
-- Add endpoint(s) in `besser/utilities/web_modeling_editor/backend/backend.py`.
-- Add Pydantic request/response models in `backend/models/`.
-- Add validation route under `/validate-diagram` if applicable.
+Under `besser/utilities/web_modeling_editor/backend/`:
+
+- Put the work in `services/`, and a thin endpoint in the matching router of
+  `routers/` (`conversion_router.py`, `generation_router.py`,
+  `validation_router.py`, ...) with `@handle_endpoint_errors`. `services/` never
+  imports `routers/`.
+- Add Pydantic request/response models in `models/`.
+- Hook the model's `validate()` into `/validate-diagram` if applicable.
+- The response models changed? CI compares the OpenAPI schema with the editor's.
+
+Two more places read every model kind:
+
+- `besser/utilities/buml_code_builder/`: the model as Python code, for exports. A new
+  kind needs a builder, and `project_builder.py` must know it.
+- `besser/cli/starters/`, where that folder exists: the `besser` command needs a
+  starter per kind (see `command-line.md`).
+
+For the editor side, follow
+`docs/source/contributing/diagram_dsl_workflow.rst`.
 
 ## Step 5: Write tests
 
@@ -66,8 +86,8 @@ See `testing.md` for conventions.
 
 ## Step 6: Document
 
-- Metamodel docs: `docs/source/buml_language/your_dsl.rst`
-- Add to `docs/source/buml_language.rst` index.
+- Metamodel docs: `docs/source/buml_language/model_types/your_dsl.rst`
+- Add it to the toctree of `docs/source/buml_language/model_types.rst`.
 
 For the user-facing shape your documentation should take, look at how
 existing metamodels are presented in the **besser-user** skill's

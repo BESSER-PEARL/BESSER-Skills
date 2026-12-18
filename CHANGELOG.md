@@ -34,6 +34,10 @@ and to use the Python API when it is not there.
 - Two evals: changing a model with or without the command, and an agent with a Python
   body.
 
+### Changed
+- The descriptions of `besser-user`, `besser-generators` and `besser-troubleshooting` fit the
+  1024-character limit of CONTRIBUTING.md; they were over it.
+
 ### Fixed
 - **Agent samples that gave an agent that does not start.** A body function must read
   `session: Session`; a condition function takes `session` only; the user's message is

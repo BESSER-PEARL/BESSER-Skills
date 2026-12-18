@@ -1,26 +1,20 @@
 ---
 name: besser-generators
 description: >
-  Operational reference for BESSER code generators — covers per-generator
-  options, generated file layout, regeneration/overwrite behavior, safe
-  customization patterns, template overrides, and debugging generation
-  failures. Use this skill whenever the user is configuring or running a
-  BESSER generator (PythonGenerator, PydanticGenerator, SQLAlchemyGenerator,
-  SQLGenerator, BackendGenerator, RESTAPIGenerator, DjangoGenerator,
-  WebAppGenerator, ReactGenerator, BAFGenerator, QiskitGenerator,
-  JSONSchemaGenerator, JSONObjectGenerator, RDFGenerator, SupabaseGenerator,
-  TerraformGenerator, PytorchGenerator, TFGenerator, FlutterGenerator,
-  JavaGenerator, SpringBackendGenerator, TestCaseGenerator, BPMNGenerator,
-  DockerComposeGenerator, AlloyGenerator, TimeSeriesForecasterGenerator) or
-  `besser generate` / `besser regenerate`, wondering "where does the
-  output go", "will my edits survive regeneration", "how do I add custom
-  endpoints to a generated FastAPI app", or "how do I switch the database
-  dialect". Trigger on questions about generator parameters (`http_methods`,
+  Operational reference for the BESSER code generators: options, generated file
+  layout, regenerating without losing edits, safe customization, template
+  overrides, debugging a failed generation. Use this skill whenever the user
+  configures or runs a BESSER generator (Python, Pydantic, SQLAlchemy, SQL,
+  Backend/FastAPI, REST API, Django, WebApp, React, Flutter, Java, Spring Boot,
+  BAF agent, Qiskit, JSON Schema, RDF, Supabase, Terraform, PyTorch, TensorFlow,
+  BPMN, Docker Compose, test cases) or `besser generate` / `besser regenerate`,
+  or asks "where does the output go", "will my edits survive regeneration", "how
+  do I add custom endpoints to a generated FastAPI app", "how do I switch the
+  database dialect". Trigger on generator parameters (`http_methods`,
   `nested_creations`, `dbms`, `containerization`, `backend_type`, `shots`,
-  `generation_mode`), generated file paths, template overrides, or how to
-  extend generated code without losing edits across regeneration cycles.
-  Prefer this skill over besser-user when the question is about a specific
-  generator's behavior rather than how to build a model.
+  `generation_mode`) and class names such as BackendGenerator. Prefer it over
+  besser-user when the question is about a generator's behavior rather than how
+  to build a model.
 license: Apache-2.0
 compatibility:
   - claude-code

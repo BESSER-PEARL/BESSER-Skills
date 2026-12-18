@@ -1,28 +1,20 @@
 ---
 name: besser-troubleshooting
 description: >
-  Diagnose and fix BESSER errors fast. Use this skill whenever the user is
-  staring at a Python traceback, ImportError, ModuleNotFoundError, ValueError,
-  TypeError, AttributeError, jinja2.TemplateNotFound,
-  subprocess.CalledProcessError, or any other failure originating from
-  BESSER (besser.BUML, besser.generators, besser.utilities). Covers
-  installation failures (`pip install besser` errors, a missing extra such
-  as `besser[django]`, Python version mismatches, Windows venv path
-  quirks), `besser: command not found`, exit statuses and refusals of the
-  `besser` command (CLI), import errors (`String` vs `StringType`, missing
-  `bocl`, `antlr4-python3-runtime` version mismatch), model
-  construction errors (spaces or hyphens in names, duplicate enum literals,
-  invalid multiplicities, generalization-to-self, more than one is_id per
-  class), generator crashes (Invalid DBMS, InvalidDefaultValueError, Django
-  subprocess failures, missing GUIModel for WebApp, invalid Qiskit
-  backend), generated agents that do not start, Docker and deployment problems (port conflicts, docker-compose
-  vs docker compose, missing system libs in slim images), OCL constraint
-  parse failures, and model-to-output drift (changes not appearing in
-  regenerated code). Trigger on any error message that mentions `besser`
-  in the traceback, even if the user does not explicitly ask for
-  troubleshooting. Provides a minimal-reproduction template and quick
-  diagnostic commands; defer to besser-generators for non-error questions
-  about specific generator behavior.
+  Diagnose and fix BESSER errors fast. Use this skill whenever the user has a
+  Python traceback (ImportError, ModuleNotFoundError, ValueError, TypeError,
+  jinja2.TemplateNotFound, subprocess.CalledProcessError) or any other failure
+  that comes from BESSER (besser.BUML, besser.generators, besser.utilities).
+  Covers installation (`pip install besser`, a missing extra such as
+  `besser[django]`, Python versions), `besser: command not found` and the
+  refusals and exit statuses of the `besser` command, import errors (`String` vs
+  `StringType`, missing `bocl`, antlr4 version mismatch), model errors (names,
+  duplicate literals, multiplicities, more than one is_id), generator failures
+  (invalid DBMS, missing GUIModel, Django subprocess), generated agents that do
+  not start, Docker and port problems, OCL parse errors, and changes that do not
+  appear in regenerated code. Trigger on any error message that mentions
+  `besser`, even if the user does not ask for troubleshooting. For questions
+  without an error use besser-generators.
 license: Apache-2.0
 compatibility:
   - claude-code

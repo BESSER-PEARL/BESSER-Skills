@@ -1,29 +1,20 @@
 ---
 name: besser-user
 description: >
-  Build software with BESSER, the low-code model-driven platform. Use this
-  skill whenever the user is creating a B-UML domain model (classes,
-  attributes, associations, enumerations, generalizations), running any
-  BESSER generator (Django, FastAPI, SQLAlchemy, Pydantic, React, WebApp,
-  BAF, Qiskit, Spring Boot, etc.), working with the `besser` command (besser
-  CLI, `besser.toml`), modeling state machines or chatbot agents, designing
-  GUI models for web apps, building any other B-UML model type — object
-  (instance) models, feature models, OCL constraints, deployment models,
-  neural-network models, quantum circuits, or project models — working with
-  the BESSER web editor at
-  editor.besser-pearl.org, or drawing a correct UML class diagram to
-  document a system (classes, attributes, associations, inheritance) — even
-  when no code will be generated, e.g. adding a class diagram to a README,
-  design doc, or `.md` spec. Trigger on imports from
-  `besser.BUML` or `besser.generators`, mentions of B-UML, DomainModel,
-  BinaryAssociation, GUIModel, or any BESSER generator class — even if the
-  user does not say "BESSER" by name. Also trigger when the user wants to
-  draw, sketch, or document a UML class diagram or data model and wants it
-  to be correct, even if BESSER is never mentioned. Prefer this skill over generic Python,
-  Django, or FastAPI guidance whenever the project uses BESSER for modeling.
-  For per-generator deep dives (output paths, options, customization
-  patterns), defer to the besser-generators skill; for errors and
-  diagnostics, defer to besser-troubleshooting.
+  Build software with BESSER, the low-code model-driven platform. Use this skill
+  whenever the user creates a B-UML model (classes, attributes, associations,
+  enumerations, generalizations, OCL, objects, state machines, chatbot agents,
+  GUI, BPMN, deployment, feature, neural-network, quantum or project models),
+  runs a BESSER generator (Django, FastAPI, SQLAlchemy, React, WebApp, BAF,
+  Qiskit, Spring Boot, ...), works with the `besser` command (besser CLI,
+  `besser.toml`) or with the web editor at editor.besser-pearl.org. Trigger on
+  imports from `besser.BUML` or `besser.generators` and on mentions of B-UML,
+  DomainModel, BinaryAssociation or GUIModel, even if the user does not say
+  "BESSER". Also use it when the user wants to draw or document a correct UML
+  class diagram or model (README, design doc), even if no code is generated and
+  BESSER is never mentioned. Prefer it over generic Python or FastAPI advice in
+  a BESSER project. For one generator's options use besser-generators; for
+  errors use besser-troubleshooting.
 license: Apache-2.0
 compatibility:
   - claude-code

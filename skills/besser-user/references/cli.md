@@ -185,7 +185,10 @@ Each operation below follows `besser model`:
 | Change an option in place | `set-option helper max_steps=12` |
 
 Give an intent 3 to 5 different sentences. A transition without a trigger goes on
-at once, and is then the only one of its state. `besser model add-agent NAME` adds
+at once, and is then the only one of its state. When several transitions lead to
+the same state, `remove-transition FROM TO` needs the trigger too, written as it was
+added. `--when` is checked all the time, not at a message: let the state it leads to
+wait for the user, or the agent goes round for ever (the command warns). `besser model add-agent NAME` adds
 an agent to a file that has none.
 
 The agent is generated into `agent/`. The only file there to edit is `config.yaml`

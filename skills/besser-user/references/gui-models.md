@@ -15,7 +15,8 @@ from besser.BUML.metamodel.gui import (
 )
 ```
 
-With the `besser` command, `besser init --kind gui` writes a starter, and
+With the `besser` command, `besser init --kind gui` writes a starter (beside a
+class diagram you already have, it sets up the web app and keeps the diagram), and
 `besser model add-screen`, `add-menu`, `add-page`, `add-card` and `add-chart`
 build the screens: see `cli.md`.
 

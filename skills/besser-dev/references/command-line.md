@@ -10,9 +10,13 @@ your checkout has no `besser` command, and this file does not apply.
 |-----------------------|-------|
 | `main.py` | The argument parser and the exit status |
 | `commands.py` | One function per command |
-| `operations.py` | The `besser model` operations, and which model each one edits |
+| `run_command.py`, `view_command.py`, `open_command.py`, `push_command.py`, `spec_driven_command.py` | One command each: `add_parser` and `run`, listed in `main._COMMAND_MODULES` |
+| `processes.py` | Starting and stopping what a command runs |
+| `operations.py` | `EDITORS`: for each model kind, its editor and its `besser model` operations |
 | `model_edit.py` | Operations on a class diagram or a GUI model: `DOMAIN_OPERATIONS`, `ModelEditor` |
 | `agent_edit.py` | Operations on a conversational agent: `AGENT_OPERATIONS`, `AgentEditor` |
+| `state_machine_edit.py` | Operations on a state machine |
+| `element_edit.py` | One set of operations for the nine other kinds, read from the metamodel |
 | `loading.py`, `importing.py` | Model file → B-UML models; the other notations `convert` reads |
 | `summary.py`, `agent_text.py` | What `info` prints |
 | `schema.py` | What `schema` prints; `COMMAND_KEYS` is the documented `--json` shape |
@@ -26,9 +30,11 @@ your checkout has no `besser` command, and this file does not apply.
 the web editor uses. **A registered generator needs no code here**: it appears in
 `besser generators`, with the options of its registry entry.
 
+A new command gets a module of its own, as `view_command.py` has.
+
 Tests are in `tests/cli/`. They run the command as a subprocess
 (`sys.executable -m besser`), never a `besser` found on `PATH`. The documentation
-is `docs/source/cli.rst`.
+is `docs/source/cli.rst`, with a page per larger command in `docs/source/cli/`.
 
 ## Add an operation to `besser model`
 
@@ -57,5 +63,7 @@ is `docs/source/cli.rst`.
 - One summary line on success. No question to the user, no colour, no progress.
 - An error says which file, element and line, and what to run instead.
 - `--json` output follows the schema in `schema.py`. Add keys; do not rename them.
-- No command calls a language model or the network.
+- Only `spec-driven run` and `convert --from image` call a language model, with the
+  user's key. Neither is offered over MCP. Nothing else contacts a service unless
+  its help says so (`push`, `open`).
 - `besser/cli/` is the top import layer: nothing imports it.

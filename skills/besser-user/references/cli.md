@@ -1,7 +1,7 @@
 # The `besser` Command
 
 How to work with BESSER from the command line: start a project, change a model in
-place, generate, regenerate, test, convert. Read this when `besser --version`
+place, generate, regenerate, test, run, draw, convert, push. Read this when `besser --version`
 works, or when the user mentions the `besser` command or CLI.
 
 ## Table of contents
@@ -12,6 +12,9 @@ works, or when the user mentions the `besser` command or CLI.
 - [Change a class model](#change-a-class-model)
 - [Screens, cards and charts](#screens-cards-and-charts)
 - [Build a conversational agent](#build-a-conversational-agent)
+- [State machines and the other kinds](#state-machines-and-the-other-kinds)
+- [Run, draw, open, push](#run-draw-open-push)
+- [Commands that call a language model](#commands-that-call-a-language-model)
 - [besser.toml](#bessertoml)
 - [Generate and regenerate without a project](#generate-and-regenerate-without-a-project)
 - [Convert and import](#convert-and-import)
@@ -29,7 +32,7 @@ besser --version
 - **It prints a version**: use the command. It is the recommended way for a coding
   agent: short answers, no patch scripts, no reading of generated code.
 - **`command not found`**: the installed BESSER may have no command yet. BESSER
-  9.0.1 has none, and installing it again does not add one. Use the Python API: the
+  9.0.3 has none, and installing it again does not add one. Use the Python API: the
   rest of this skill works without the command.
 
 In a virtual environment that is not activated, call `.venv/bin/besser`, or
@@ -76,7 +79,7 @@ Rules for the agent:
 | `besser init [folder] [--kind KIND]` | Set up a project: starter model, `besser.toml`, agent guide |
 | `besser new FILE [--kind KIND]` | Write a starter model only; `besser new --list` names the kinds |
 | `besser info MODEL [--class X]` | Read a model, its routes and the generators that take it |
-| `besser model OPERATION ...` | Change the classes, screens or agent of a `.py` model in place |
+| `besser model OPERATION ...` | Change any kind of model in a `.py` file in place |
 | `besser apply` | Validate, build every output, run the tests |
 | `besser build [NAME...]` | The same without the tests |
 | `besser validate FILE... [--ocl] [--strict]` | Check models; `--ocl` also evaluates OCL on object models (`besser[ocl]`) |
@@ -84,6 +87,11 @@ Rules for the agent:
 | `besser generate ID MODEL -o DIR` | Run one generator into an empty folder |
 | `besser regenerate ID MODEL -o DIR` | Bring generated code up to a changed model, keeping edits |
 | `besser convert IN -o OUT` | B-UML `.py` to editor `.json` and back; import other notations |
+| `besser run [OUTPUT] [--check]` | Start a generated application; `--check` only checks that it starts |
+| `besser view MODEL -o FILE` | Draw a model: `.mmd`, `.html` or `.svg` |
+| `besser open MODEL` | Open a model in the web editor |
+| `besser push OWNER/REPO [DIR]` | Commit a project and its model to GitHub (`besser[github]`) |
+| `besser spec-driven run ...` | Build an app with a language model; costs money (`besser[agents]`) |
 | `besser schema [TOPIC]` | Look up the B-UML classes of a kind, `operations`, `config`, `result` |
 | `besser guide` | Print the rules for coding agents |
 | `besser mcp` | Serve the commands as MCP tools (`besser[mcp]`) |
@@ -123,8 +131,9 @@ matches found` otherwise. The lines of a `batch` need no quotes for that.
   operations` lists all of them.
 - `add-constraint` says whether the generated backend enforces the rule. If not,
   write it in `extensions.py`.
-- `rename` and `remove` print the lines of your own code that still use the name.
-  Change those.
+- `rename` also changes the OCL constraints and the code of methods that use the
+  name. `rename` and `remove` print the lines of your own code that still use it:
+  change those.
 - `rename Library Shop` renames the model itself when no class has that name, and
   with it the API's title and the database file.
 - Several changes: `besser model batch -` with one operation per line on standard
@@ -198,6 +207,56 @@ says what to install before `python <AgentName>.py`.
 The command does not cover entities and intent parameters, Telegram, or GUIs in
 the chat. Write those in the model file: see `agents.md`.
 
+## State machines and the other kinds
+
+`besser new FILE --kind KIND` writes a starter; `besser info FILE` lists the names the
+operations take.
+
+```bash
+besser new order.py --kind state_machine
+besser model -f order.py add-state refunded --final
+besser model -f order.py add-transition paid refunded --event refund_sent
+besser model -f order.py set-body paid --code "def send_invoice(session): pass"
+
+besser new flow.py --kind bpmn
+besser model -f flow.py add-element Task "Pack order" task_type=manual
+besser model -f flow.py connect "Ship order" "Pack order"
+besser model -f flow.py set-element "Pack order" task_type=user
+besser model -f flow.py remove "Pack order"      # with its edges
+```
+
+`add-element`, `set-element`, `connect`, `rename` and `remove` work on object, bpmn,
+feature, component, uml_deployment, deployment, kg, nn and quantum models. The class
+names and options are those of `besser schema KIND`. A final state has no transition
+out.
+
+## Run, draw, open, push
+
+```bash
+besser run --check                    # starts the app on an empty database, asks for every class, stops it
+besser run backend --install          # a .venv in the output, then the app until Ctrl-C
+besser view model.py -o model.html    # .mmd is Mermaid text for a README; not for GUI models
+besser open model.py --json           # a link, or a MODEL.editor.json to import in the editor
+besser push ana/shop backend --dry-run
+```
+
+- `besser run` without `--check` does not end by itself: start it in the
+  background. The generated code runs with the user's permissions.
+- After a model change, a database made by the earlier model may no longer fit.
+  `besser run` names the file. It holds the user's data: ask before you delete it.
+- `besser push` writes to GitHub. Do it only when the user asked for it, and show
+  `--dry-run` first. `--create` makes a private repository; `--public` a public one.
+  It stops when it finds a token or password: remove the secret, do not reach for
+  `--send-anyway`.
+
+## Commands that call a language model
+
+Two commands send data to a language model, with the user's key and at the user's cost:
+`besser spec-driven run --model model.py --spec "..." -o app` and `besser convert
+diagram.png -o model.py --from image`. **Run them only when the user asked for it.**
+You are a coding agent: write the model from the picture or the specification
+yourself, and use `besser model` and `besser apply`.
+
 ## besser.toml
 
 ```toml
@@ -241,12 +300,13 @@ besser convert library.plantuml -o library.py
 besser convert author.csv book.csv -o books.py   # a class per file
 besser convert src/ -o model.py --from code      # SQLAlchemy, Django, Pydantic, dataclasses
 besser convert ontology.ttl -o model.py --class-diagram
+besser convert model.py -o model.puml            # a class diagram as PlantUML
+besser convert graph.py -o graph.ttl             # a knowledge graph as RDF
 ```
 
 The output file is overwritten. Run `besser validate` on what you imported. Keep
-the `.py` file as the source: the editor's format does not hold everything (a
-condition on a state machine transition, for example). Reading or writing `.json`
-needs extra packages. When one is missing, the error prints the `pip install` line.
+the `.py` file as the source: the editor's format does not hold everything, and
+`convert` warns about what is lost.
 
 ## Output, exit status and safety
 
@@ -272,5 +332,6 @@ claude mcp add besser -- besser mcp --root .
 
 The tools read and write only under `--root`, and load only editor `.json` models
 unless the server is started with `--exec-py`. The `model` tool needs `--exec-py`,
-since it edits `.py` files. There is no `build` or `apply` tool. With a shell,
+since it edits `.py` files, and refuses operations whose code would run when the
+model loads. There is no `build`, `apply`, `run`, `push` or `spec-driven` tool. With a shell,
 prefer the commands.

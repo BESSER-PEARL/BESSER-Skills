@@ -12,8 +12,8 @@ and to use the Python API when it is not there.
 
 ### Added
 - **The `besser` command** in all four skills. `besser-user` gains
-  `references/cli.md` (projects, changing a model in place, conversational agents,
-  regenerate, convert, MCP) and a short section in SKILL.md. `besser-generators`
+  `references/cli.md` (projects, changing every kind of model in place,
+  conversational agents, regenerate, convert, run, view, open, push, MCP) and a short section in SKILL.md. `besser-generators`
   covers `besser regenerate` and `besser apply`, `besser-troubleshooting` the exit
   statuses and refusals (`references/command-line.md`), and `besser-dev` where the
   command's code lives and how to add an operation

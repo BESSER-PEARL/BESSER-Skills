@@ -30,6 +30,10 @@ besser-user skill's `references/cli.md`.
 | `is not a type` | Use `str int float bool date datetime time timedelta any` or an enumeration. For a class, use `add-association` |
 | `OCL constraint ... does not parse` | Use the names `besser info` prints |
 | `this rename was made already` | It was renamed before: go on |
+| `port 8000 is already in use` | `besser run --port N`, or stop what listens there |
+| `was made from an earlier version of the model` after `besser run` | The database file no longer fits. It holds the user's data: ask before deleting it |
+| `needs packages that are not installed` | Run the `pip install` line it prints |
+| `push` stops on a password or token | Move the value to `.env`, which is never sent. `--send-anyway FILE` only for a value that is no secret |
 | `tests: none collected` | Not a failure: there is no test yet |
 | A route answers `500` after a model change | Delete the SQLite file the warning names, then start the app again |
 

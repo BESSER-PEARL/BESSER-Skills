@@ -202,7 +202,18 @@ an agent to a file that has none.
 
 The agent is generated into `agent/`. The only file there to edit is `config.yaml`
 (API keys, ports, databases): never print or commit its keys. `agent/readme.txt`
-says what to install before `python <AgentName>.py`.
+says what the agent needs; `besser run --install` installs it.
+
+Try the agent before you say that it works. This starts it, says the messages in one
+conversation, prints the replies and stops it:
+
+```bash
+besser run --check --say "When are you open?" --say "Tell me a joke"
+```
+
+Say also something no intent covers. Without an LLM the intents are matched by
+similarity, so an off-topic message can get a wrong answer: give such sentences an
+intent of their own.
 
 The command does not cover entities and intent parameters, Telegram, or GUIs in
 the chat. Write those in the model file: see `agents.md`.
@@ -238,6 +249,7 @@ besser run backend --install          # a .venv in the output, then the app unti
 besser view model.py -o model.html    # .mmd is Mermaid text for a README; not for GUI models
 besser open model.py --json           # a link, or a MODEL.editor.json to import in the editor
 besser push ana/shop backend --dry-run
+besser push ana/shop backend -m "Add the invoices"    # a commit message of your own
 ```
 
 - `besser run` without `--check` does not end by itself: start it in the

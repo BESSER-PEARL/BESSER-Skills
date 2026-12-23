@@ -67,7 +67,8 @@ everything it requires. Put your own tests in `tests/`, in files of your own, an
 run `python -m pytest` (needs `pytest`, `fastapi`, `httpx`).
 
 After a model change, an old SQLite file no longer fits: the app answers `500` and
-says which column is missing. Delete the file while you develop, or migrate it.
+says which column is missing. `besser migrate`
+(`besser[migrate]`) changes it and keeps the rows; delete the file only when they do not matter.
 
 **Where to look for what.** `main_api.py` still defines `app`, so
 `from main_api import app` and `uvicorn main_api:app` are unchanged. But an

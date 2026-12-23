@@ -10,8 +10,9 @@ your checkout has no `besser` command, and this file does not apply.
 |-----------------------|-------|
 | `main.py` | The argument parser and the exit status |
 | `commands.py` | One function per command |
-| `run_command.py`, `view_command.py`, `open_command.py`, `push_command.py`, `spec_driven_command.py` | One command each: `add_parser` and `run`, listed in `main._COMMAND_MODULES` |
-| `processes.py` | Starting and stopping what a command runs |
+| `run_command.py`, `view_command.py`, `open_command.py`, `push_command.py`, `migrate_command.py`, `spec_driven_command.py` | One command each: `add_parser` and `run`, listed in `main._COMMAND_MODULES` |
+| `processes.py`, `agent_chat.py` | Starting and stopping what a command runs; the conversation with an agent |
+| `files.py` | `write_file` (in one step) and `locked` (one command at a time on a file): write a user's file with them |
 | `operations.py` | `EDITORS`: for each model kind, its editor and its `besser model` operations |
 | `model_edit.py` | Operations on a class diagram or a GUI model: `DOMAIN_OPERATIONS`, `ModelEditor` |
 | `agent_edit.py` | Operations on a conversational agent: `AGENT_OPERATIONS`, `AgentEditor` |
@@ -20,7 +21,7 @@ your checkout has no `besser` command, and this file does not apply.
 | `loading.py`, `importing.py` | Model file → B-UML models; the other notations `convert` reads |
 | `summary.py`, `agent_text.py` | What `info` prints |
 | `schema.py` | What `schema` prints; `COMMAND_KEYS` is the documented `--json` shape |
-| `agent_files.py` | The guide written to `AGENTS.md`, and `.ignore` |
+| `agent_files.py`, `kind_guide.py` | The guide written to `AGENTS.md` (of a project without a web app: `kind_guide.py`), and `.ignore` |
 | `config.py` | `besser.toml` |
 | `mcp_server.py` | `besser mcp` |
 | `starters/` | The model `besser new` writes, one file per kind |
@@ -32,8 +33,8 @@ the web editor uses. **A registered generator needs no code here**: it appears i
 
 A new command gets a module of its own, as `view_command.py` has.
 
-Tests are in `tests/cli/`. They run the command as a subprocess
-(`sys.executable -m besser`), never a `besser` found on `PATH`. The documentation
+Tests are in `tests/cli/`. The `besser` fixture runs the command, in the test's own
+process where it can, never a `besser` found on `PATH`. The documentation
 is `docs/source/cli.rst`, with a page per larger command in `docs/source/cli/`.
 
 ## Add an operation to `besser model`

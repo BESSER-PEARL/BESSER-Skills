@@ -87,7 +87,8 @@ Rules for the agent:
 | `besser generate ID MODEL -o DIR` | Run one generator into an empty folder |
 | `besser regenerate ID MODEL -o DIR` | Bring generated code up to a changed model, keeping edits |
 | `besser convert IN -o OUT` | B-UML `.py` to editor `.json` and back; import other notations |
-| `besser run [OUTPUT] [--check]` | Start a generated application; `--check` only checks that it starts |
+| `besser run [OUTPUT] [--check]` | Start a generated application; `--check` only checks that it starts, `--chat` talks to an agent |
+| `besser migrate [OUTPUT]` | Bring a backend's SQLite database up to the changed model, keeping its rows (`besser[migrate]`) |
 | `besser view MODEL -o FILE` | Draw a model: `.mmd`, `.html` or `.svg` |
 | `besser open MODEL` | Open a model in the web editor |
 | `besser push OWNER/REPO [DIR]` | Commit a project and its model to GitHub (`besser[github]`) |
@@ -104,6 +105,7 @@ It is read from the installed BESSER, so it always matches it.
 ```bash
 besser model add-class Invoice number:str total:float paid:bool=false
 besser model add-attribute Customer "source:str?" score:int=0
+besser model add-attribute Customer "code:str(12)" --unique
 besser model set-enum Stage LEAD WON LOST
 besser model add-attribute Customer stage:Stage=LEAD
 besser model add-association billed "invoices:Invoice[*]" "client:Customer[1]"
@@ -127,7 +129,9 @@ matches found` otherwise. The lines of a `batch` need no quotes for that.
 
 - Also: `add-parent`, `remove-parent`, `set-abstract`, `--parent` and `--abstract`
   of `add-class`, `--composite` of `add-association` (the **first** end is the
-  whole), `--read-only` and `--derived` of `add-attribute`. `besser schema
+  whole), `--read-only`, `--derived` and `--unique` (a duplicate is refused, 409) of
+  `add-attribute`, and `add-association-class Line "orders:Order[*]" "items:Item[*]" price:float`
+  for a link with attributes of its own (`besser info --class` shows how a request gives one). `besser schema
   operations` lists all of them.
 - `add-constraint` says whether the generated backend enforces the rule. If not,
   write it in `extensions.py`.
@@ -211,6 +215,9 @@ conversation, prints the replies and stops it:
 besser run --check --say "When are you open?" --say "Tell me a joke"
 ```
 
+The check fails when the agent's code raises. `besser run agent --chat` is a
+conversation in the terminal, for a person.
+
 Say also something no intent covers. Without an LLM the intents are matched by
 similarity, so an off-topic message can get a wrong answer: give such sentences an
 intent of their own.
@@ -255,7 +262,9 @@ besser push ana/shop backend -m "Add the invoices"    # a commit message of your
 - `besser run` without `--check` does not end by itself: start it in the
   background. The generated code runs with the user's permissions.
 - After a model change, a database made by the earlier model may no longer fit.
-  `besser run` names the file. It holds the user's data: ask before you delete it.
+  `besser run` names the file. Stop the app, then `besser migrate --dry-run` and
+  `besser migrate`: it keeps the rows, makes a backup, and asks what it cannot know
+  (`--rename Customer.mail=email`). Ask the user before you delete the file instead.
 - `besser push` writes to GitHub. Do it only when the user asked for it, and show
   `--dry-run` first. `--create` makes a private repository; `--public` a public one.
   It stops when it finds a token or password: remove the secret, do not reach for

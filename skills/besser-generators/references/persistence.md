@@ -104,5 +104,5 @@ gen.generate()               # writes <YYYYMMDDHHMMSS>_<model_slug>.sql; prints 
   `NOT NULL constraint failed: book.id`. Use `is_external_id=True` instead (a
   unique column beside the generated `id`), or make the parent concrete.
 - **Existing databases**: generated code creates missing tables and never alters one.
-  After a model change, migrate the database, or delete the SQLite file while you
-  develop.
+  After a model change, `besser migrate` changes a backend's SQLite file and keeps
+  its rows; for a database server, `besser migrate --dry-run` prints the SQL.

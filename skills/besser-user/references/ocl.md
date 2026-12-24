@@ -108,8 +108,10 @@ constructs include:
 - Comparisons: `=`, `<>`, `<`, `>`, `<=`, `>=`.
 - Navigation: `self.attr`, association navigation, and `->` collection calls
   (the arrow may be written `->` or the Unicode `→`).
-- Collection / iterator ops: `forAll`, `exists`, `select`, `collect`, `size`,
-  `isEmpty`, `includes`, and `ClassName::allInstances()`.
+- Collection / iterator ops: `forAll`, `exists`, `select`, `reject`, `collect`,
+  `closure`, `size`, `isEmpty`, `notEmpty`, `includes`, `excludes`, `isUnique`,
+  and `ClassName::allInstances()` (also `ClassName.allInstances()`).
+- Enumeration values: `Enumeration::LITERAL`, e.g. `self.genre = Genre::FICTION`.
 - Literals: integer, real, string (single quotes), boolean (`true`/`false`),
   and dates.
 - Primitive/collection type refs: `Set<T>`, `Bag<T>`, `Sequence<T>`,
@@ -180,16 +182,26 @@ pretty-prints the AST to populate the inherited string `expression`. Reassigning
 
 ## Validation / evaluation
 
-There is no `model.validate()` for OCL. Two separate mechanisms exist:
+`model.validate()` does not parse OCL. A constraint with a syntax error or an
+unknown attribute passes it, and the generators then leave the rule out with a
+`TODO` comment. So parse every constraint with `parse_ocl` before you generate.
+(With the `besser` command, `besser validate` parses them: see `cli.md`.)
+
+For a plain bound on a number, use `Property(min_value=..., max_value=...)`
+instead of a constraint (see `class-diagram.md`).
+
+Two mechanisms check OCL:
 
 - **Syntax-only**: drive the ANTLR lexer/parser (`BOCLLexer`, `BOCLParser`) with
   a `BOCLErrorListener`; `parse_ocl` already does this and raises
   `BOCLSyntaxError` on failure.
-- **Evaluation against an object model**: the external `bocl` package
-  (`bocl==1.0.1`, the B-OCL-Interpreter) provides `OCLWrapper(dm, om)` whose
-  `evaluate(constraint)` returns the boolean result of the constraint against an
-  object model `om`. It reads `constraint.expression` and `constraint.context`,
-  re-parses, and evaluates.
+- **Evaluation against an object model**: the external `bocl` package (the
+  B-OCL-Interpreter) provides `OCLWrapper(dm, om)` whose `evaluate(constraint)`
+  returns the boolean result of the constraint against an object model `om`. It is
+  not in the base install: `pip install "besser[ocl]"`. The interpreter runs
+  Python built from the constraint and the values, so only evaluate models you
+  trust. It cannot evaluate loops with several iterators, `self` inside a loop,
+  `closure`, or comparisons of objects, dates or enumeration values.
 
 ```python
 from bocl.OCLWrapper import OCLWrapper
@@ -217,37 +229,26 @@ Re-exported from both `besser.BUML.metamodel.ocl` and
 
 ## Generators that consume constraints
 
-Four generators consume OCL, all through the same translator in
-`besser/generators/pydantic_classes/ocl_utils.py`:
-
-- **`PydanticGenerator`** — emits the validators.
-- **`BackendGenerator`** / **`RESTAPIGenerator`** — the generated FastAPI stack
-  carries the same validators, since it builds its Pydantic models with that
-  generator.
-- **`DjangoGenerator`** — imports `build_constraints_map` directly and applies
-  the same rules.
-- **`TestGenerator`** — turns method post-conditions into Hypothesis tests.
-
 Only constraints where `constraint.language == "OCL"` are picked up.
 
-**What actually gets enforced.** The line that matters is not how many
-properties the constraint touches, but whether it navigates a collection:
+| Rule | `PydanticGenerator` | `BackendGenerator`, `WebAppGenerator` | `DjangoGenerator` | `SQLGenerator` |
+|---|---|---|---|---|
+| One attribute and a literal: `self.age > 16` | field validator | 422 on create and update | model `clean()` | `CHECK` |
+| Several attributes of one object: `self.check_in <= self.check_out` | model validator | 422 | no | no |
+| Over an association: `self.guests->size() <= self.capacity` | comment only | 422, checked before commit in `database.py` | no | no |
+| `Guest.allInstances()->isUnique(login)` | comment only | unique column, 409 | unique field | unique column |
+| `forAll`, `select`, `collect`, `sum`, dates, enumeration literals over an association | comment only | comment only | no | no |
 
-| Constraint | Emitted as | Enforced |
-|---|---|---|
-| `self.age > 16` — one property | `@field_validator` | yes |
-| `self.check_in <= self.check_out` — several properties of the same object | `@model_validator(mode='after')` | yes |
-| `self.guests->size() <= self.rooms->collect(r \| r.max_people)->sum()` — over a collection | a `# NOTE:` comment | **no** |
+- `SQLAlchemyGenerator` writes the `CHECK` constraints only with
+  `ocl_check_constraints=True`; `SQLGenerator` does by default.
+- Django runs `clean()` in forms and the admin, not on a plain `save()`.
+- `TestCaseGenerator` turns method post-conditions into Hypothesis tests.
+- `AlloyGenerator` translates the invariants into an Alloy specification, to check
+  that they can hold together.
 
-A constraint over a collection or a relationship is written into the generated
-file as a comment saying it is not enforced, and nothing checks it at runtime.
-If your rule has to hold — capacity, uniqueness across a set, "at least one of"
-— enforce it yourself in the application, or keep it as a documented invariant
-and test for it. Do not assume the generated app applies it.
-
-The SQL and Supabase generators emit their own `CHECK` constraints from
-enums/multiplicities — they do **not** translate the OCL `Constraint`
-expressions.
+After generating, search the output for `NOT enforced`. Each hit names a rule you
+must write yourself, in `extensions.py` for a backend (see the
+**besser-generators** skill), or keep as a documented rule with a test.
 
 ## Gotchas
 
@@ -260,7 +261,7 @@ expressions.
   `BOCLSyntaxError`.
 - Referencing a property the context class does not have raises
   `BOCLSyntaxError` (message contains "not found") during parsing.
-- Evaluation requires the separate `bocl` PyPI package (`bocl==1.0.1`) and an
-  object model — it is not part of `besser.BUML`.
-- Most generators ignore OCL; do not assume a constraint is enforced unless you
-  use the Pydantic generator or evaluate with `OCLWrapper`.
+- Evaluation requires the `bocl` package (`besser[ocl]`) and an object model — it
+  is not part of `besser.BUML`.
+- Many generators ignore OCL (Java, Spring Boot, plain Python, Supabase, ...). Check
+  the table above before you promise that a rule is enforced.

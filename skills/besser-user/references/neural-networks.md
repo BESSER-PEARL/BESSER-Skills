@@ -53,7 +53,7 @@ from besser.generators.nn.tf.tf_code_generator import TFGenerator
 
 | Class | One-liner |
 |-------|-----------|
-| `NN(name, configuration=None, train_data=None, test_data=None)` | The model. Subclass of `BehaviorImplementation`. Holds an ordered list of modules (layers, tensor ops, sub-NNs). |
+| `NN(name, configuration=None, train_data=None, test_data=None, input_var=None, return_vars=None)` | The model. Subclass of `BehaviorImplementation`. Holds an ordered list of modules (layers, tensor ops, sub-NNs). `input_var` and `return_vars` name what the generated forward method takes and returns. |
 | `Configuration(batch_size, epochs, learning_rate, optimizer, loss_function, metrics, weight_decay=0, momentum=0)` | Training/eval hyperparameters. `metrics` is a `List[str]`. |
 | `Dataset(name, path_data, task_type=None, input_format=None, image=None, labels=None)` | Points at training/test data on disk. |
 | `Image(shape=None, normalize=False)` | Image-feature descriptor; `shape` defaults to `[256, 256]`. |
@@ -75,6 +75,17 @@ input_reused=False)`. Common kwargs:
   (defaults to the previous module in sequence — set this only to wire a
   non-sequential input).
 - `input_reused` (bool): the input to this layer is also fed to another layer.
+- `input_var` / `output_var` (str, keyword-only): name the variables the layer
+  reads and writes, for branches and skip connections.
+
+Some layers take more **keyword-only** parameters, as their framework
+counterparts do: convolutions `dilation`, `groups`, `bias`; linear and recurrent
+layers `bias`; batch and layer normalization `eps`, `affine` (batch also
+`momentum`, `track_running_stats`); dropout `dimension`; embedding `padding_idx`.
+
+```python
+Conv2D("depthwise", [3, 3], 32, in_channels=32, groups=32, dilation=[2, 2], bias=False)
+```
 
 **Convolution** (`ConvolutionalLayer` subclasses; note `out_channels` is
 required, `stride_dim`/`in_channels` are optional):
@@ -143,9 +154,9 @@ TensorOp(name, tns_type, concatenate_dim=None, layers_of_tensors=None,
 ```
 
 The first positional name argument is `name`; the type argument keyword is
-**`tns_type`** (not `type`). `tns_type` ∈ `{'reshape', 'concatenate',
-'multiply', 'matmultiply', 'permute', 'transpose'}` (validated). Each type
-requires its companion parameter, or construction raises `ValueError`:
+**`tns_type`** (not `type`). An unknown `tns_type` raises `ValueError` at
+construction. A missing companion parameter is an error of `NN.validate()`, not
+of the constructor, so validate before you generate:
 
 | `tns_type` | required parameter |
 |------------|--------------------|
@@ -154,7 +165,18 @@ requires its companion parameter, or construction raises `ValueError`:
 | `multiply` | `layers_of_tensors` |
 | `matmultiply` | `layers_of_tensors` |
 | `permute` | `permute_dim: List[int]` |
-| `transpose` | `transpose_dim: List[int]` |
+| `transpose` | `transpose_dim: List[int]` (two axes; use `permute` for more) |
+| `mean`, `max`, `squeeze`, `unsqueeze`, `normalize`, `shape_dim` | `reduce_dim: int` |
+| `subscript` | `subscript_indices: List[dict]` |
+| `repeat` | `repeat_dim: List` |
+| `interpolate` | `interpolate_size` or `interpolate_scale` |
+| `pad` | `pad_amount` |
+| `dropout` | `dropout_rate: float` |
+| `split` | `split_sizes` (and `split_dim`, default 0) |
+| `binop_add`, `binop_subtract`, `binop_multiply`, `binop_divide`, `binop_floor_divide` | two operands: `layers_of_tensors` |
+| `zeros_like`, `identity` | none |
+
+Everything after `input_reused` is keyword-only.
 
 `layers_of_tensors` entries are layer names (str) or scalar values (float).
 
@@ -168,9 +190,9 @@ nn_model.add_tensor_op(TensorOp(name="op1", tns_type="concatenate",
 
 `actv_func` is **not** validated by the metamodel (the validator is commented
 out), but the code generators only translate this set:
-`'relu'`, `'leaky_relu'`, `'sigmoid'`, `'softmax'`, `'tanh'`.
-Use `None` (or omit) for no activation. Other strings will not generate a
-matching activation.
+`'relu'`, `'leaky_relu'`, `'sigmoid'`, `'softmax'`, `'tanh'`, `'gelu'`.
+Use `None` (or omit) for no activation. Any other string is written into the
+generated file as an undefined name, so the file fails when it runs.
 
 ## Datasets and configuration
 
@@ -247,6 +269,14 @@ TFGenerator(model, output_dir=None, generation_type="subclassing")
   TF → `tf_nn_<generation_type>.py`
   (e.g. `pytorch_nn_subclassing.py`).
 
+**Forecasting a time series**: `TimeSeriesForecasterGenerator` wraps a network in
+a module with training, prediction and a backtest. See the **besser-generators**
+skill, `references/agents-and-other.md`.
+
+**A network behind a class method**: `Method(name="score", parameters=[...],
+neural_network=nn_model)`. `BackendGenerator` then writes an endpoint that runs it
+and answers `503` until the trained weights are in `neural_networks/weights/`.
+
 ## Sub-networks (composition)
 
 An `NN` can contain other `NN`s as modules (e.g. a `features` block and a
@@ -281,8 +311,8 @@ configuration. With `raise_exception=True` (default), errors raise `ValueError`.
 - **Import generators from the full module path**, not the package. The
   `besser/generators/nn/{pytorch,tf}/__init__.py` re-exports are commented out,
   so `from besser.generators.nn.pytorch import PytorchGenerator` will fail.
-- **`TensorOp` uses `tns_type=`, not `type=`.** Construction validates that the
-  matching dimension/list parameter is present, raising `ValueError` otherwise.
+- **`TensorOp` uses `tns_type=`, not `type=`.** `NN.validate()` reports a missing
+  companion parameter; the constructor does not.
 - **`generation_type` goes in the constructor**, not `generate()`.
 - **`channel_last` is PyTorch-only.** Passing it to `TFGenerator` raises a
   `TypeError`.
@@ -294,6 +324,6 @@ configuration. With `raise_exception=True` (default), errors raise `ValueError`.
   `loss_function`, `metrics`, `task_type`, `input_format`, `padding_type`,
   `pooling_type`, `dimension`, `return_type`, `tns_type`.
 - **`actv_func` is NOT validated** by the metamodel, but only
-  `relu / leaky_relu / sigmoid / softmax / tanh` are translated by the
-  generators; anything else is silently ignored.
-```
+  `relu / leaky_relu / sigmoid / softmax / tanh / gelu` are translated by the
+  generators; anything else gives a file that fails at run time.
+- **PyTorch sequential mode refuses recurrent layers.** Use `"subclassing"`.

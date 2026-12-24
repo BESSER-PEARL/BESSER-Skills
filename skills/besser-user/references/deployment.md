@@ -1,5 +1,10 @@
 # BESSER Deployment Metamodel & Terraform Generator Reference
 
+This is the **cloud** deployment model (clusters, for Terraform). BESSER also has a
+UML deployment diagram (`besser.BUML.metamodel.uml_deployment`, for Docker
+Compose): see `other-models.md`. Both have classes named `Node` and
+`DeploymentModel`, so never star-import both.
+
 Full reference for building a `DeploymentModel` in Python and feeding it to
 `TerraformGenerator`. Read this when the user is modelling clusters, nodes,
 services, networking, or generating Terraform (GCP/AWS) infrastructure code.
@@ -60,7 +65,8 @@ any other provider is skipped at generation time (see Gotchas).
 
 `Resources` is a plain class; everything else extends `NamedElement`
 (so the first positional arg is always `name`). Names follow B-UML naming
-rules: no spaces, no hyphens.
+rules: no spaces, no hyphens. `Region` and `Zone` are the exception: hyphens are
+allowed there.
 
 ```python
 Resources(cpu: int, memory: int)          # memory in MB. NOT a NamedElement (no name)
@@ -151,8 +157,10 @@ service = Service(
     type=ServiceType.lb, protocol=Protocol.http, application=app,
 )
 
-zone = Zone(name="us_central1_a")
-region = Region(name="us_central1", zones={zone})
+# Region and zone names are written to the .tf files as they are: use the
+# provider's own names. They are the only deployment names that may hold hyphens.
+zone = Zone(name="us-central1-a")
+region = Region(name="us-central1", zones={zone})
 
 # A provider config file is REQUIRED and read at generation time.
 # Lines are injected verbatim into the provider{} block of the .tf output.
@@ -182,9 +190,9 @@ TerraformGenerator(deployment_model=model, output_dir="./output").generate()
 - Output goes to `output_dir`; if `None`, to `<cwd>/output`.
 - `.generate()` iterates `deployment_model.clusters`. For each cluster it:
   1. opens `cluster.config_file` and reads its lines (skips the cluster with
-     a printed error if the file can't be read),
+     a logged error if the file can't be read),
   2. picks a template set from `cluster.provider.value` (`"Google"` or
-     `"AWS"` only; otherwise prints `Unsupported provider` and skips),
+     `"AWS"` only; otherwise logs `Unsupported provider` and skips),
   3. writes files into
      `<output_dir>/<provider_lower>_<cluster_name>/` (e.g.
      `google_test_cluster/`).
@@ -205,7 +213,8 @@ There is no `validate()` step in this pipeline (unlike `DomainModel`).
   so a single `Region` object would iterate incorrectly. Pass `{region}`.
 - **Only `Provider.google` and `Provider.aws` generate output.** `azure` and
   `other` hit the `else` branch (`get_template_to_file_map` returns `None`)
-  and are silently skipped with a printed message.
+  and are skipped with a log message and no exception.
+- **Do not put `region` in the AWS config file.** It comes from the model's `Region`.
 - **The generator assumes every cluster is effectively a `PublicCluster`.** It
   unconditionally accesses `cluster.config_file` and `cluster.provider`, which
   plain `Cluster`/`OnPremises` instances do not have. Use `PublicCluster` for

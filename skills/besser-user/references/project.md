@@ -110,7 +110,7 @@ from besser.utilities.buml_code_builder.project_builder import project_to_code
 project_to_code(project, "project.py")   # writes a runnable Project(...) file
 ```
 
-Signature: `project_to_code(project: Project, file_path: str, sm: str = "")`.
+Signature: `project_to_code(project, file_path, sm="", emit_ids=False, trace=None)`.
 The `sm` parameter is deprecated (legacy state-machine string); `StateMachine`
 objects placed in `project.models` are emitted automatically. The generated
 file emits one block per model plus a trailing
